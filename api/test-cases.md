@@ -1,16 +1,17 @@
-# API test cases (v2)
+# API test cases (v3)
 
 **Scope:** the booking flow's API, as the browser reaches it: the BFF at `{{baseUrl}}` = `http://localhost:3003/api`, on the **local copy** (commit `efe2deb`). A few "layer isolation" cases call the Java services directly, to show which layer a defect lives in. See [endpoint-map.md](endpoint-map.md).
-**Status:** designed 2026-11-29, not run yet.
+**Status:** v2 ran on 2026-11-29 (see `runs/api/`). v3 applies the QA lead's triage of that run's review.
 - v1 was reviewed in [`reviewer/results/api-test-cases-review-a.md`](../reviewer/results/api-test-cases-review-a.md).
-- v2 applies the QA lead's triage of that review (see the change log at the end).
+- v2 applies the QA lead's triage of that review.
+- v3 applies the triage of the first run's review, [`api-run-2026-11-29-review-a.md`](../reviewer/results/api-run-2026-11-29-review-a.md). See the change log at the end.
 - Hypotheses H-1 to H-6 come from reading the code. A case built on one is marked "(H-n)" and only counts as a finding after it runs.
 
 ## Conventions
 
 ### Dates
 - The run date **D** is computed **once**, in the Setup folder. It is stored as the collection variable `runDate` and never recomputed during the run. Every date is `D+N`, sent as `YYYY-MM-DD`, and compared as a string.
-- All cases use **D+290 to D+400**. That window is far from the UI suite's fixed dates.
+- All cases use **D+290 to D+450** (API-019c uses D-10 to D-8). That window is far from the UI suite's fixed dates.
 - **Every case that can create a booking has its own window**, with a free night between windows (see the window map). No two cases share a room and night.
 
 ### Valid guest
@@ -32,11 +33,16 @@ Request body template:
 ### Verdict rule (suite level, QA lead decision 2026-11-29)
 Each expected result marks its parts:
 - **[AC]**: the part an acceptance criterion requires. A mismatch is **Fail**.
-- **[Conv]**: the part based on HTTP convention or an assumption. A mismatch is **Question**, except that **a 5xx answer to client input is always Fail**: the server failed instead of rejecting the input.
+- **[Conv]** and **[ACn, assumption]**: the part based on HTTP convention, or on a reading of an AC that the AC doesn't state. A mismatch is **Question**, and a Question still gets a ticket (L-33). A case can't override this with its own "is a Fail" (QA lead decision, 2026-11-29). The exception: **a 5xx answer to client input is always Fail**, because the server failed instead of rejecting the input.
+- **AC8 covers every field of the booking, including Check In and Check Out** (QA lead decision, 2026-11-29). A date error whose message doesn't name the date field is an AC8 Fail.
 - A different 4xx from the one expected (409 instead of 400, 403 instead of 401) is **Question**, logged for the PO or devs, the same way as PO-7.
 
 ### Counting bookings
-"No booking stored" and "exactly one booking" are checked with the admin list (`GET /booking?roomid=N` with the token), filtered to the case's nights. The public summary is not used for counting.
+Before every request that could create a booking, the script takes a **snapshot of every booking id** in every room, plus rooms 0 and 999, using the admin list (`GET /booking?roomid=N` with the token). After the request it takes the snapshot again.
+- "Nothing stored" means no new id in any room.
+- "Exactly one booking" means one new id, whose room, names, dates, email and phone match what was sent.
+
+This doesn't depend on the dates, so a booking stored with shifted dates or in another room is still caught. The public summary is not used for counting.
 
 ### Bookings a defect creates
 When a case expects a rejection but gets a 201, its test script **immediately finds and deletes** that booking (admin list + `DELETE`), before the next case runs. One defect can't then cause failures in later cases.
@@ -53,11 +59,11 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 3. Log in (API-031).
 4. Check that rooms 1, 2 and 3 exist.
 5. **Cleanup by query** (below).
-6. Regression only: create the anchor booking A (room 1, D+300 to D+302) and check it is the only booking in room 1 in D+290 to D+400.
+6. Regression only: create the anchor booking A (room 1, D+300 to D+302) and check it is the only booking in room 1 in D+290 to D+450.
 
 **99 Cleanup:** cleanup by query, then check that nothing is left.
 
-**Cleanup by query:** for every room returned by `GET /room`, plus room 999, `GET /booking?roomid=N` with the token. Then delete every booking with a Check In or Check Out between D+290 and D+400, including bookings with reversed dates. It runs before and after every suite, so a run that stops midway is cleaned up by the next one.
+**Cleanup by query:** for every room returned by `GET /room`, plus rooms 0 and 999, `GET /booking?roomid=N` with the token. Then delete every booking with a Check In or Check Out between D-15 and D-1, or between D+290 and D+450, including bookings with reversed dates. It runs before and after every suite, so a run that stops midway is cleaned up by the next one.
 
 ## Window map
 
@@ -65,7 +71,11 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 |---|---|---|
 | 1 | D+298 to D+304 | Anchor A (D+300 to D+302), API-006, API-007, API-011 to API-014, API-018 |
 | 2 | D+308 to D+316 | API-015, API-016, API-017, API-019 (each on its own nights) |
-| 2 | D+390 to D+392 | API-055 (race) |
+| 2 | D+390 to D+449 | API-055 (race): round *i* books D+390+3*i* to D+392+3*i* |
+| 2 | D+394 to D+396 | API-041 (service, deleted at once) |
+| 3 | D+398 to D+399 | API-042 (service) |
+| any | D+341 to D+342 | API-053 (`roomid` 0 and `"abc"`) |
+| 2 | D-10 to D-8 | API-019c (past dates) |
 | 3 | D+340 to D+376 | Validation and boundary cases, one window each (listed in the tables) |
 | any | D+380 to D+382 | API-005 and API-008 (searches only, nothing is booked) |
 | 999 | D+352 to D+353 | API-027 |
@@ -84,10 +94,10 @@ These cases run right after Setup, while the only booking is anchor A.
 
 | ID | Suite | Request | Expected | Ticket |
 |---|---|---|---|---|
-| API-005 | Regression | `GET /room?checkin=D+380&checkout=D+382` | [Conv] 200, listing every room from API-001. | — |
+| API-005 | Regression | `GET /room?checkin=D+380&checkout=D+382` | [Conv] 200, listing every room from Setup step S2. | — |
 | API-006 | Regression | `GET /room?checkin=D+299&checkout=D+303` (A is fully inside) | [AC10, assumption] 200. Room 1 is not listed; rooms 2 and 3 are. | — |
 | API-007 | Regression | `GET /room?checkin=D+301&checkout=D+304` (A overlaps the start) | [AC10, assumption] 200. Room 1 is not listed, because it can't be booked for those nights. | (H-2) |
-| API-008 | Regression | `GET /room?checkin=D+382&checkout=D+380` (reversed) | [AC11, assumption] A 4xx with a message about the dates, **or** a 200 with an empty list. A 200 that lists any room is a Fail. A **5xx** (including `500 []`) is a Fail. | BACKLOG #2 |
+| API-008 | Regression | `GET /room?checkin=D+302&checkout=D+299` (reversed, over A) | [AC11, assumption] A 4xx with a message about the dates, **or** a 200 with an empty list. A 200 that lists rooms is a Question; the listed rooms show whether the range was ignored (all rooms) or swapped (room 1 missing). A **5xx** is a Fail. | BACKLOG #2 |
 
 ## Create a booking (room 1 and room 2)
 
@@ -125,7 +135,7 @@ Each case uses the template with one field changed and has its own window. Every
 | API-050 | Regression | D+354–355 | firstname `"   "` (blank) | [AC4, AC8] Rejected; one message that names Firstname. | — |
 | API-051 | Regression | D+356–357 | firstname of 10,000 characters | [AC4] Rejected. A **5xx** is a Fail. | — |
 | API-052 | Regression | D+358–359 and D+360–361 | lastname `O'Brien`; firstname `José` | [assumption] 201 for both: valid names must be accepted. Both are deleted in 99 Cleanup. A rejection or a 5xx is a Fail. The stored names are compared character by character with what was sent. | — |
-| API-053 | Regression | D+377–378 | `roomid` 0, then `roomid` `"abc"` | [Conv] 400 for both. A **5xx** is a Fail. | — |
+| API-053 | Regression | D+341–342 | `roomid` 0, then `roomid` `"abc"` | [Conv] 400 for both. A **5xx** is a Fail. | — |
 
 **API-028 boundary values that must be accepted.** Each is its own sub-result: 201, the booking is stored, and it is deleted in 99 Cleanup.
 
@@ -146,16 +156,16 @@ The admin password is the environment variable `adminPassword`. Its type is **se
 | API-031 | Setup | `POST /auth/login`, body `{"username": "admin", "password": "{{adminPassword}}"}` | [Conv] 200, and a `token` cookie is set. If this fails, the run stops. | — |
 | API-030 | Regression | `GET /booking?roomid=1` without a token | [Conv] 401 or 403, and no booking data in the body. | — |
 | API-032 | Regression | `POST /auth/login` with a wrong password | [Conv] 401 or 403, and no token cookie. | — |
-| API-033 | Regression | `GET /booking?roomid=1` with the token | [AC1] 200. The list contains A, API-013 and API-014 with the dates that were sent. | — |
+| API-033 | Regression | `GET /booking?roomid=1` with the token | [AC1] 200. A is listed with the dates sent, and so is every other room-1 booking this run actually created (tracked by id). | — |
 | API-035 | Regression | `DELETE /booking/{A's id}` without a token | [Conv] 401 or 403, and A is still in the admin list. Runs before 99 Cleanup. | — |
-| API-036 | Regression | `GET /report/room/1` | [Conv] 200. A's nights appear in the calendar data. The field compared is recorded on the first run. | — |
-| API-054 | Regression | `GET /booking/{A's id}` and `PUT /booking/{A's id}` without a token | [Conv] 401 or 403 for both, and A is unchanged. | — |
+| API-036 | Regression | `GET /report/room/1` | [Conv] 200. The `report` list has an entry with `start` D+300 and `end` D+302 (A's nights). | — |
+| API-054 | Regression | `GET /booking/{A's id}`, and a `PUT` that changes A's lastname to `Changed`, both without a token | [Conv] 401 or 403 for both. [Fail] A's lastname is still `Gonzalez`. | — |
 
 ## Run outside the collection
 
 | ID | Suite | How | Expected | Ticket |
 |---|---|---|---|---|
-| API-055 | Regression | Script `api/scripts/race.sh`: two identical `POST /booking` requests for room 2, D+390 to D+392, sent at the same time with `curl &`. The script then counts the bookings with the admin list. | [AC10] Exactly one booking is stored. One response is 201 and the other is 409. Two 201s is a **Fail**. | — |
+| API-055 | Regression | Script `api/scripts/race.js` (20 rounds by default): in each round, two identical `POST /booking` requests for room 2 are sent at the same time. The script records when each request started and ended, counts what was stored with the admin list, and deletes it. | [AC10] Exactly one booking is stored in every round. Two stored bookings in any round is a **Fail**. Statuses other than one 201 and one 409 are a Question. The report says in how many rounds the two requests really overlapped. | — |
 
 ## Layer isolation (diagnostic, verdict "Info")
 
@@ -167,18 +177,19 @@ These cases don't pass or fail. They record which layer produced a result.
 
 | ID | Pairs with | Request | How to read it |
 |---|---|---|---|
-| API-040 | API-003 | `GET {{roomServiceUrl}}/room/999` | If the service returns 404 and API-003 returned 500, the BFF turns the 404 into a 500. |
+| API-040 | API-003 | `GET {{roomServiceUrl}}/room/999` | If the service returns 404 and API-003 returned 500, the BFF turns the 404 into a 500. If the service itself returns 500, the defect is in the room service (the 2026-11-29 result). |
 | API-041 | API-011 | Two identical `POST {{bookingServiceUrl}}/booking/` for room 2, D+394 to D+396; record the second response; delete the booking. | Shows the service's own 409 body. If it's empty, the `{"error": ...}` that API-011 saw comes from the BFF. |
-| API-042 | API-020 | `POST {{bookingServiceUrl}}/booking/` with firstname `Al`, room 3, D+398 to D+399 | Shows whether the message that doesn't name the field comes from the service itself. |
+| API-042 | API-020 | `POST {{bookingServiceUrl}}/booking/` with firstname `Al`, room 3, D+398 to D+399 | Records the service's `fieldErrors` in full: shows whether the message that doesn't name the field comes from the service itself. |
+| API-043 | API-017 | `POST {{bookingServiceUrl}}/booking/` without `bookingdates` | Records status, body and time. A fast 500 here and a slow one at the BFF would mean the BFF retries before giving up. |
 
 ## Suites
 
 | Suite | Folders | Cases |
 |---|---|---|
 | Smoke | 00 Setup → 10 Smoke → 99 Cleanup | API-001, 002, 010, 011, 020 (plus 031 and the cleanup) |
-| Regression | 00 Setup (with anchor A) → 20 Regression → 30 Layer isolation → 99 Cleanup, then `race.sh` | All the others |
+| Regression | 00 Setup (with anchor A) → 20 Regression → 30 Layer isolation → 99 Cleanup, then `race.js` | All the others |
 
-The Smoke suite is expected to stay **red** while BUG-01 and BUG-05 are open. That is the QA lead's decision, the same as for the UI Smoke suite: the gate shows that a critical flow is broken.
+**Gate rule (QA lead decision, 2026-11-29):** a suite is **green only if every case is Pass**; a Question in a critical flow is not green. The Smoke suite is expected to stay red while BUG-01 and BUG-05 are open, the same as the UI Smoke suite.
 
 ## Change log
 
@@ -201,3 +212,20 @@ The Smoke suite is expected to stay **red** while BUG-01 and BUG-05 are open. Th
   - API-028c (lastname of 3 characters, replacing the redundant 11-character phone)
 - To the backlog: more invalid emails, a phone with letters, stored script injection, and a backend service that is down.
 - Kept (QA lead decision): Smoke includes API-011 and API-020 even though known bugs make them red.
+
+**v3 (2026-11-29), triage of the first run's review:**
+- Verdict rule: "[ACn, assumption]" and case-level "is a Fail" now follow the suite rule (Question). API-006, 007, 008 and 052 change accordingly.
+- AC8 covers the date fields: API-015, 016, 017, 019a and 019b assert that the message names Check In or Check Out.
+- Gate rule: green only if every case is Pass.
+- "Nothing stored" and "exactly one booking" use before-and-after snapshots of every booking id, so shifted dates and other rooms are caught. API-019a/b, 053a/b and 026 now check it.
+- Cleanup also covers room 0, past dates (D-15 to D-1) and up to D+450.
+- AC8 cases assert exactly one message; API-051 asserts AC8 too.
+- API-025 checks the error list, not the whole body.
+- Accepted bookings compare every stored field, including email and phone (API-028e).
+- API-033 expects only the bookings the run created. API-036 checks the whole stay. API-054b sends a real change.
+- API-008 now searches over A's nights, to tell "ignored" from "swapped".
+- API-032 checks the Set-Cookie header.
+- API-041 deletes what it creates; API-042 records the full field errors; new API-043 (service call without dates).
+- Request bodies are logged (never a password).
+- The race runs 20 rounds with timings.
+- The Smoke console log is kept.

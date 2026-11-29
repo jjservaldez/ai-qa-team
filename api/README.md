@@ -9,7 +9,7 @@ API tests for the booking flow of the local copy of restful-booker-platform (com
 | [shady-meadows-api.postman_collection.json](shady-meadows-api.postman_collection.json) | The Postman collection. Folders: 00 Setup, 10 Smoke, 20 Regression, 30 Layer isolation, 99 Cleanup |
 | [local.postman_environment.json](local.postman_environment.json) | The `local` environment. `adminPassword` is empty on purpose |
 | [scripts/verdicts.js](scripts/verdicts.js) | Turns a Newman JSON report into a verdict table |
-| [scripts/race.js](scripts/race.js) | API-055: two identical bookings at the same time |
+| [scripts/race.js](scripts/race.js) | API-055: two identical bookings at the same time, 20 rounds with timings |
 
 ## How a test name says what a failure means
 
@@ -19,7 +19,9 @@ Every check starts with the verdict a failure produces:
 - `[Blocked]`: a precondition is missing, so the case couldn't really be tested.
 - `[Info]`: diagnostic only.
 
-`verdicts.js` applies this rule to every case. A collection-level check, `[Status]`, records each request's own status and time.
+`verdicts.js` applies this rule to every case and prints the gate (green only if every case is Pass) and the app commit, read from `~/Projects/restful-booker-platform` with git. A collection-level check, `[Status]`, records each request's own status and time.
+
+The JSON reports store every request body, including the login, so `runs/api/*.json` is in `.gitignore`. The console logs (`*-cli.txt`) and the tables (`.md`) are committed; the scripts never write the password into a note.
 
 ## Run it (Mac, from the repo root)
 
@@ -33,7 +35,7 @@ Every check starts with the verdict a failure produces:
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "10 Smoke" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/smoke.json
+     -r cli,json --reporter-json-export runs/api/smoke.json | tee runs/api/smoke-cli.txt
    node api/scripts/verdicts.js runs/api/smoke.json Smoke > runs/api/smoke.md
    ```
 4. Run Regression:
@@ -41,9 +43,9 @@ Every check starts with the verdict a failure produces:
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "20 Regression" --folder "30 Layer isolation" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/regression.json
+     -r cli,json --reporter-json-export runs/api/regression.json | tee runs/api/regression-cli.txt
    node api/scripts/verdicts.js runs/api/regression.json Regression > runs/api/regression.md
-   node api/scripts/race.js
+   node api/scripts/race.js > runs/api/race.md
    ```
 
 In the Postman app, set `adminPassword` (type secret) in the `local` environment, then run the same folders with the Collection Runner, in the same order.

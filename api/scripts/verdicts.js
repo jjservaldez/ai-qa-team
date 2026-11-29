@@ -5,6 +5,8 @@
 // else a failed [Question] check -> Question; [Info] cases -> Info; otherwise Pass.
 // Setup and cleanup steps (and the API-031 login) are listed separately.
 const fs = require('fs');
+const os = require('os');
+const { execSync } = require('child_process');
 
 const file = process.argv[2];
 const suite = process.argv[3] || '';
@@ -52,11 +54,18 @@ const count = v => finalRows.filter(r => r.verdict === v).length;
 const out = [];
 out.push(`# API run${suite ? ` (${suite})` : ''}`);
 out.push('');
+let commit = 'commit not known';
+try { commit = execSync(`git -C ${os.homedir()}/Projects/restful-booker-platform rev-parse HEAD`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { /* not on the Mac with the app */ }
 out.push(`Report: \`${file}\` · Started: ${new Date(run.timings.started).toISOString()} · Duration: ${Math.round((run.timings.completed - run.timings.started) / 1000)} s`);
+out.push('');
+out.push(`Environment: local copy of restful-booker-platform at \`${commit}\`, started with \`run_locally.sh\` (development build). Results apply only to this copy.`);
 out.push('');
 out.push(`| Pass | Fail | Question | Blocked | Info |`);
 out.push(`|---|---|---|---|---|`);
 out.push(`| ${count('Pass')} | ${count('Fail')} | ${count('Question')} | ${count('Blocked')} | ${count('Info')} |`);
+out.push('');
+const gated = finalRows.filter(r => r.verdict !== 'Info');
+out.push(`**Gate: ${gated.every(r => r.verdict === 'Pass') ? 'GREEN' : 'RED'}** (green only if every case is Pass; QA lead decision 2026-11-29).`);
 out.push('');
 out.push('| Case | Verdict | Status | Time (ms) | Failed checks |');
 out.push('|---|---|---|---|---|');

@@ -17,7 +17,7 @@ Each report keeps the original October evidence and adds a **"Re-test on the loc
 | [BUG-05](BUG-05.md) | Low | Validation messages don't name the field | Reproduced · AC8 clarified, waiting for PO confirmation (PO-6) |
 | [BUG-07](BUG-07.md) | Low | "Amenities" link goes nowhere | Reproduced · **Needs PO decision** (PO-5) |
 
-**Candidates:** [CANDIDATES.md](CANDIDATES.md) (CAND-08 to CAND-15) · **Questions for the PO:** [PO-DECISIONS.md](PO-DECISIONS.md)
+**Candidates:** [CANDIDATES.md](CANDIDATES.md) (CAND-08 to CAND-21) · **Questions for the PO:** [PO-DECISIONS.md](PO-DECISIONS.md)
 
 ## Severity scale
 
