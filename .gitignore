@@ -1,1 +1,4 @@
 .playwright-mcp/
+
+# Newman JSON reports store request bodies, including the admin password. Commit only the .md tables.
+runs/api/*.json
