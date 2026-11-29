@@ -30,6 +30,8 @@ Swagger UI (dev profile): `http://localhost:3001/room/swagger-ui/index.html`, `h
 - Conflict: an overlapping booking for the same room returns **409** with an empty body.
 - Delete returns 202. Login with wrong credentials returns 403 at the service; the BFF answers 401.
 - The database reset timer (`dbRefresh`) is off unless that environment variable is set, so the local copy keeps its data until restarted.
+- **Email and phone are not stored with the booking.** The bookings table has no columns for them (`db.sql`, `InsertSql`). The run agrees: the admin list never returns them. When both are present, the booking service sends a message to the message service ("You have a new booking!"), with the guest's name, email and phone.
+- The message service's list (`GET /message/`) has no token check in the code; the BFF route `GET /api/message` doesn't ask for one either. Reading or deleting a single message needs the token at the BFF.
 
 ## Hypotheses from reading the code, and what the 2026-11-29 run showed
 
@@ -41,3 +43,4 @@ Swagger UI (dev profile): `http://localhost:3001/room/swagger-ui/index.html`, `h
 | H-4 | A booking without `bookingdates` returns 500 instead of a validation error. | `DateCheckValidator` reads the dates of a null object | **Confirmed at the BFF:** 500 after 31.2 s (API-017). Cause and layer to be checked with API-043. CAND-19. |
 | H-5 | The API accepts a booking with no email and no phone, although the UI requires both (AC6, AC7). | `Optional<...>` fields in `Booking` | **Confirmed:** 201 with no email and no phone (API-025). CAND-20. |
 | H-6 | The API accepts a booking for a room that doesn't exist. | No room lookup before insert | **Confirmed:** 201 for room 999 (API-027). CAND-21. |
+| H-7 | The admin inbox list (`GET /api/message`) can be read without a token, which exposes guest names. | No token check in the BFF route or the service | To be run (API-057). |

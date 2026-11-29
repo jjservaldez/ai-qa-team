@@ -90,7 +90,7 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 ## CAND-19 · A booking without dates gets a 500 after 31 s
 - **Local API, 11-29 (API-017):** `POST /api/booking` with valid guest data and no `bookingdates` → **500** `{"errors":["Failed to create booking"]}` after **31.2 s**. Nothing is stored.
 - Expected: a 400 with a message about the dates, at once (AC8, AC11).
-- API-043 (next run) calls the booking service directly, to see whether the 500 starts there and whether the BFF's retries cause the delay.
+- **Local API, 11-29 (v3 run, API-043):** the booking service called directly answers **500 in 7 ms**. So the error starts in the booking service, and the 31 s come from the BFF retrying the call before it gives up.
 
 ## CAND-20 · The API accepts a booking with no email and no phone
 - **Local API, 11-29 (API-025):** a booking without `email` and `phone` → **201**, stored (deleted right away by the test). With an empty body (API-026), the errors name Firstname and Lastname but not Email or Phone.

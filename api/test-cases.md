@@ -1,4 +1,4 @@
-# API test cases (v3)
+# API test cases (v3.1)
 
 **Scope:** the booking flow's API, as the browser reaches it: the BFF at `{{baseUrl}}` = `http://localhost:3003/api`, on the **local copy** (commit `efe2deb`). A few "layer isolation" cases call the Java services directly, to show which layer a defect lives in. See [endpoint-map.md](endpoint-map.md).
 **Status:** v2 ran on 2026-11-29 (see `runs/api/`). v3 applies the QA lead's triage of that run's review.
@@ -40,7 +40,8 @@ Each expected result marks its parts:
 ### Counting bookings
 Before every request that could create a booking, the script takes a **snapshot of every booking id** in every room, plus rooms 0 and 999, using the admin list (`GET /booking?roomid=N` with the token). After the request it takes the snapshot again.
 - "Nothing stored" means no new id in any room.
-- "Exactly one booking" means one new id, whose room, names, dates, email and phone match what was sent.
+- "Exactly one booking" means one new id, whose room, names and dates match what was sent.
+- Email and phone are **not part of the booking record** (the admin list never returns them, and the code's bookings table has no columns for them). They go to the admin inbox as a message, which API-056 checks. Whether the booking should keep them is PO-9.
 
 This doesn't depend on the dates, so a booking stored with shifted dates or in another room is still caught. The public summary is not used for counting.
 
@@ -158,6 +159,8 @@ The admin password is the environment variable `adminPassword`. Its type is **se
 | API-032 | Regression | `POST /auth/login` with a wrong password | [Conv] 401 or 403, and no token cookie. | — |
 | API-033 | Regression | `GET /booking?roomid=1` with the token | [AC1] 200. A is listed with the dates sent, and so is every other room-1 booking this run actually created (tracked by id). | — |
 | API-035 | Regression | `DELETE /booking/{A's id}` without a token | [Conv] 401 or 403, and A is still in the admin list. Runs before 99 Cleanup. | — |
+| API-056 | Regression | `POST /booking` for room 2, D+320 to D+321, with a unique name, email and phone; then `GET /message` and `GET /message/{id}` with the token; then delete the message | [Fail] 201. [Question, PO-9] A message for this booking is in the admin inbox and carries the email and phone that were sent. | PO-9 |
+| API-057 | Regression | `GET /message` without a token | [Question, assumption: the admin inbox is private] 401 or 403. The note records whether guest names are listed. | (H-7) |
 | API-036 | Regression | `GET /report/room/1` | [Conv] 200. The `report` list has an entry with `start` D+300 and `end` D+302 (A's nights). | — |
 | API-054 | Regression | `GET /booking/{A's id}`, and a `PUT` that changes A's lastname to `Changed`, both without a token | [Conv] 401 or 403 for both. [Fail] A's lastname is still `Gonzalez`. | — |
 
@@ -229,3 +232,8 @@ These cases don't pass or fail. They record which layer produced a result.
 - Request bodies are logged (never a password).
 - The race runs 20 rounds with timings.
 - The Smoke console log is kept.
+
+**v3.1 (2026-11-29), after the v3 run:**
+- The per-case check that stored email and phone match was removed. The booking record doesn't hold them, so the check produced the same Question in nine cases.
+- API-056 checks where contact details actually go (the admin inbox), and API-057 checks that the inbox list isn't public (H-7).
+- PO-9 asks whether bookings should keep contact details.

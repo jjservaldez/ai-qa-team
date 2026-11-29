@@ -297,11 +297,6 @@
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
                   "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
-                  "    });",
                   "  }",
                   "});"
                 ]
@@ -495,11 +490,6 @@
                   "      pm.expect(b.lastname).to.eql(sent.lastname);",
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
-                  "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
                   "    });",
                   "  }",
                   "});"
@@ -1929,11 +1919,6 @@
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
                   "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
-                  "    });",
                   "  }",
                   "});"
                 ]
@@ -1998,11 +1983,6 @@
                   "      pm.expect(b.lastname).to.eql(sent.lastname);",
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
-                  "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
                   "    });",
                   "  }",
                   "});"
@@ -2183,11 +2163,6 @@
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
                   "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
-                  "    });",
                   "  }",
                   "});"
                 ]
@@ -2252,11 +2227,6 @@
                   "      pm.expect(b.lastname).to.eql(sent.lastname);",
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
-                  "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
                   "    });",
                   "  }",
                   "});"
@@ -2323,11 +2293,6 @@
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
                   "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
-                  "    });",
                   "  }",
                   "});"
                 ]
@@ -2393,11 +2358,6 @@
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
                   "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
-                  "    });",
                   "  }",
                   "});"
                 ]
@@ -2462,11 +2422,6 @@
                   "      pm.expect(b.lastname).to.eql(sent.lastname);",
                   "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
                   "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
-                  "    });",
-                  "    ['email', 'phone'].forEach(function (f) {",
-                  "      if (sent[f] === undefined) { return; }",
-                  "      if (b[f] === undefined) { pm.test('[Question] stored ' + f + ' is visible in the admin list', function () { pm.expect(b[f]).to.not.eql(undefined); }); }",
-                  "      else { pm.test('[Fail] stored ' + f + ' matches what was sent', function () { pm.expect(b[f]).to.eql(sent[f]); }); }",
                   "    });",
                   "  }",
                   "});"
@@ -2681,6 +2636,100 @@
                   "L.timing(); L.record();",
                   "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
                   "L.count(1, 300, 302, function (n) { pm.test('[Fail] A still listed', function () { pm.expect(n).to.eql(1); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-056 Contact details reach the admin inbox",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var letters = 'abcdefghijklmnopqrstuvwxyz', tag = '';",
+                  "for (var i = 0; i < 6; i++) { tag += letters[Math.floor(Math.random() * 26)]; }",
+                  "var last = 'Inbox' + tag;",
+                  "pm.collectionVariables.set('inboxName', 'Contact ' + last);",
+                  "L.setBody(L.body(2, 320, 321, { firstname: 'Contact', lastname: last, email: 'contact.' + tag + '@example.com', phone: '0198765432' + '1' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Fail] accepted (201)', function () { pm.response.to.have.status(201); });",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "var name = pm.collectionVariables.get('inboxName');",
+                  "pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, res) {",
+                  "  var list = []; try { list = res.json().messages || []; } catch (x) { list = []; }",
+                  "  var m = list.filter(function (x) { return x.name === name; })[0];",
+                  "  pm.test('[Question] a message for this booking is in the admin inbox (PO-9)', function () { pm.expect(m, 'name ' + name).to.be.ok; });",
+                  "  if (!m) { return; }",
+                  "  pm.sendRequest({ url: L.url('/message/' + m.id), method: 'GET', header: { Cookie: L.auth() } }, function (e2, r2) {",
+                  "    var msg = {}; try { msg = r2.json(); } catch (x) { msg = {}; }",
+                  "    L.note('inbox message ' + m.id + ': email ' + msg.email + ', phone ' + msg.phone + ', subject ' + msg.subject);",
+                  "    pm.test('[Question] the message carries the email and phone that were sent (PO-9)', function () {",
+                  "      pm.expect(msg.email).to.eql(sent.email);",
+                  "      pm.expect(msg.phone).to.eql(sent.phone);",
+                  "    });",
+                  "    pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function () {});",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-057 Admin inbox list without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/message",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "var list = ((L.json() || {}).messages || []);",
+                  "L.note('messages listed without a token: ' + list.length + (list.length ? ' (first name field: ' + list[0].name + ')' : ''));",
+                  "pm.test('[Question] 401 or 403 (assumption: the admin inbox is private; H-7)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
                 ]
               }
             }
