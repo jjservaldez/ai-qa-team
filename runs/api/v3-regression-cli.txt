@@ -1,0 +1,1543 @@
+newman
+
+Shady Meadows API
+
+❏ 00 Setup
+↳ S1 Start run: date, password check
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 56ms]
+  ✓  [Status] 200 · 56 ms
+  ✓  [Blocked] adminPassword is set
+  ✓  [Blocked] app reachable (200)
+  ┌
+  │ 'runDate = 2026-11-29; window D+290 = 2027-09-15 to D+
+  │ 400 = 2028-01-03'
+  └
+
+↳ API-031 Login
+  POST http://localhost:3003/api/auth/login [200 OK, 278B, 31ms]
+  ✓  [Status] 200 · 31 ms
+  ✓  [Blocked] login 200 with a token
+
+↳ S2 Rooms 1-3 exist
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 6ms]
+  ✓  [Status] 200 · 6 ms
+  ✓  [Blocked] rooms 1, 2 and 3 exist
+
+↳ S3 Cleanup by query (before)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 8ms]
+  ✓  [Status] 200 · 8 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 412B, 59ms]
+[200 OK, 418B, 60ms]
+[200 OK, 416B, 61ms]
+[200 OK, 265B, 61ms]
+[200 OK, 265B, 62ms]
+  ┌
+  │ 'cleanup before the run removed 0 booking(s) in D-15..
+  │ D-1 and D+290..D+450 (rooms 1,2,3,0,999)'
+  └
+
+❏ 20 Regression
+↳ R00 Create anchor A (room 1, D+300-302)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 412B, 16ms]
+[200 OK, 418B, 17ms]
+[200 OK, 265B, 17ms]
+[200 OK, 416B, 23ms]
+[200 OK, 265B, 24ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 43ms]
+  ✓  [Status] 201 · 43 ms
+  ┌
+  │ 'NOTE R00 Create anchor A (room 1, D+300-302): sent {"
+  │ roomid":1,"firstname":"Maria","lastname":"Gonzalez","d
+  │ epositpaid":false,"email":"maria.gonzalez@example.com"
+  │ ,"phone":"01234567890","bookingdates":{"checkin":"2027
+  │ -09-25","checkout":"2027-09-27"}} · status 201, body {
+  │ "bookingdates":{"checkin":"2027-09-25","checkout":"202
+  │ 7-09-27"},"bookingid":21,"depositpaid":false,"firstnam
+  │ e":"Maria","lastname":"Gonzalez","roomid":1}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 15ms]
+[200 OK, 265B, 18ms]
+[200 OK, 416B, 21ms]
+[200 OK, 265B, 22ms]
+[200 OK, 418B, 22ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+  1. [Question] stored email is visible in the admin list
+  2. [Question] stored phone is visible in the admin list
+
+↳ R01 Anchor A is the only booking in room 1
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 6ms]
+  ✓  [Status] 200 · 6 ms
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 566B, 11ms]
+  ✓  [Blocked] only anchor A in room 1 for D+290..D+450
+
+↳ API-003 GET room 999
+  GET http://localhost:3003/api/room/999 [500 Internal Server Error, 305B, 15ms]
+  ✓  [Status] 500 · 15 ms
+  ┌
+  │ 'NOTE API-003 GET room 999: status 500, body {"timesta
+  │ mp":"2026-11-29T23:41:58.289Z","status":500,"error":"I
+  │ nternal Server Error","path":"/room/999"}'
+  └
+  3. [Fail] no 5xx for client input
+  4. [Question] 404
+
+↳ API-005 Availability, free window
+  GET http://localhost:3003/api/room?checkin=2027-12-14&checkout=2027-12-16 [200 OK, 1.15kB, 54ms]
+  ✓  [Status] 200 · 54 ms
+  ✓  [Question] 200
+  ┌
+  │ 'NOTE API-005 Availability, free window: expected room
+  │ s (from S2) 1,2,3; listed 1,2,3'
+  └
+  ✓  [Question] every room from S2 listed
+
+↳ API-006 Availability, A fully inside
+  GET http://localhost:3003/api/room?checkin=2027-09-24&checkout=2027-09-28 [200 OK, 850B, 13ms]
+  ✓  [Status] 200 · 13 ms
+  ┌
+  │ 'NOTE API-006 Availability, A fully inside: listed 2,3
+  │ '
+  └
+  ✓  [Question] room 1 not listed (assumption based on AC10)
+  ✓  [Question] rooms 2 and 3 listed
+
+↳ API-007 Availability, partial overlap with A
+  GET http://localhost:3003/api/room?checkin=2027-09-26&checkout=2027-09-29 [200 OK, 1.15kB, 12ms]
+  ✓  [Status] 200 · 12 ms
+  ┌
+  │ 'NOTE API-007 Availability, partial overlap with A: li
+  │ sted 1,2,3'
+  └
+  5. [Question] room 1 not listed (assumption based on AC10; H-2, CAND-18)
+
+↳ API-008 Availability, reversed range over A (D+302 to D+299)
+  GET http://localhost:3003/api/room?checkin=2027-09-27&checkout=2027-09-24 [200 OK, 1.15kB, 14ms]
+  ✓  [Status] 200 · 14 ms
+  ┌
+  │ 'NOTE API-008 Availability, reversed range over A (D+3
+  │ 02 to D+299): status 200, body {"rooms":[{"accessible"
+  │ :true,"description":"Aenean porttitor mauris sit amet 
+  │ lacinia molestie. In posuere accumsan aliquet. Maecena
+  │ s sit amet nisl massa. Interdum et malesuada fames ac 
+  │ ante.","features":["TV","WiFi","Safe"],"image":"/image
+  │ s/room1.jpg","roomName":"101","roomPrice":100,"roomid"
+  │ :1,"type":"Single"},{"accessible":true,"description":"
+  │ Vestibulum sollicitudin, lectus ac mollis consequat, l
+  │ orem orci ultrices tellus, eleifend euismod tortor dui
+  │  egestas erat. Phasellus et ipsum nisl. ","features":[
+  │ "TV","Radio","Safe"],"image":"/images/room2.jpg","room
+  │ Name":"102","roomPrice":150,"roomid":2,"type":"Double"
+  │ },{"accessible":true,"description":"Etiam metus metus,
+  │  fringilla ac sagittis id, consequat vel neque. Nunc c
+  │ ommodo quis nisl nec posuere. Etiam at accumsan ex. ",
+  │ "features":["Radio","WiFi","Safe"],"image":"/images/ro
+  │ om3.jpg","roomName":"103","roomPrice":225,"roomid":3,"
+  │ type":"Suite"}]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ┌
+  │ 'NOTE API-008 Availability, reversed range over A (D+3
+  │ 02 to D+299): listed 1,2,3 (if room 1 is missing, the 
+  │ range was swapped; if all rooms are listed, it was ign
+  │ ored)'
+  └
+  6. [Question] a 4xx, or a 200 with no rooms listed (assumption based on AC11)
+
+↳ API-012 Partial overlap (room 1, D+301-303)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 19ms]
+[200 OK, 416B, 20ms]
+[200 OK, 418B, 21ms]
+[200 OK, 265B, 22ms]
+[200 OK, 265B, 28ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 8ms]
+  ✓  [Status] 409 · 8 ms
+  ┌
+  │ 'NOTE API-012 Partial overlap (room 1, D+301-303): sen
+  │ t {"roomid":1,"firstname":"Maria","lastname":"Gonzalez
+  │ ","depositpaid":false,"email":"maria.gonzalez@example.
+  │ com","phone":"01234567890","bookingdates":{"checkin":"
+  │ 2027-09-26","checkout":"2027-09-28"}} · status 409, bo
+  │ dy {"error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 409
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 23ms]
+[200 OK, 265B, 24ms]
+[200 OK, 566B, 26ms]
+[200 OK, 416B, 25ms]
+[200 OK, 418B, 27ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-018 Encloses A (room 1, D+299-303)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 15ms]
+[200 OK, 418B, 18ms]
+[200 OK, 265B, 19ms]
+[200 OK, 416B, 19ms]
+[200 OK, 265B, 20ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 6ms]
+  ✓  [Status] 409 · 6 ms
+  ┌
+  │ 'NOTE API-018 Encloses A (room 1, D+299-303): sent {"r
+  │ oomid":1,"firstname":"Maria","lastname":"Gonzalez","de
+  │ positpaid":false,"email":"maria.gonzalez@example.com",
+  │ "phone":"01234567890","bookingdates":{"checkin":"2027-
+  │ 09-24","checkout":"2027-09-28"}} · status 409, body {"
+  │ error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 409
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 20ms]
+[200 OK, 265B, 21ms]
+[200 OK, 418B, 22ms]
+[200 OK, 416B, 22ms]
+[200 OK, 265B, 22ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-013 Back-to-back after A (D+302-304)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999   GET http://localhost:3003/api/booking?roomid=1 [200 OK, 566B, 20ms]
+[200 OK, 418B, 23ms]
+[200 OK, 416B, 25ms]
+[200 OK, 265B, 25ms]
+[200 OK, 265B, 26ms]
+[200 OK, 566B, 29ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 14ms]
+  ✓  [Status] 201 · 14 ms
+  ┌
+  │ 'NOTE API-013 Back-to-back after A (D+302-304): sent {
+  │ "roomid":1,"firstname":"Maria","lastname":"Gonzalez","
+  │ depositpaid":false,"email":"maria.gonzalez@example.com
+  │ ","phone":"01234567890","bookingdates":{"checkin":"202
+  │ 7-09-27","checkout":"2027-09-29"}} · status 201, body 
+  │ {"bookingdates":{"checkin":"2027-09-27","checkout":"20
+  │ 27-09-29"},"bookingid":22,"depositpaid":false,"firstna
+  │ me":"Maria","lastname":"Gonzalez","roomid":1}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Blocked] anchor A exists
+  ✓  [Question] 201, back-to-back allowed (assumption)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 17ms]
+[200 OK, 418B, 19ms]
+[200 OK, 416B, 20ms]
+[200 OK, 265B, 20ms]
+[200 OK, 265B, 20ms]
+  ✓  [Question] new bookings match the status (1 if 201, 0 otherwise)
+
+↳ API-014 Back-to-back before A (D+298-300)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999   GET http://localhost:3003/api/booking?roomid=1 [200 OK, 720B, 19ms]
+[200 OK, 418B, 21ms]
+[200 OK, 416B, 24ms]
+[200 OK, 265B, 26ms]
+[200 OK, 265B, 26ms]
+[200 OK, 720B, 27ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 6ms]
+  ✓  [Status] 409 · 6 ms
+  ┌
+  │ 'NOTE API-014 Back-to-back before A (D+298-300): sent 
+  │ {"roomid":1,"firstname":"Maria","lastname":"Gonzalez",
+  │ "depositpaid":false,"email":"maria.gonzalez@example.co
+  │ m","phone":"01234567890","bookingdates":{"checkin":"20
+  │ 27-09-23","checkout":"2027-09-25"}} · status 409, body
+  │  {"error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Blocked] anchor A exists
+  7. [Question] 201, back-to-back allowed (assumption; H-3, PO-8)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 17ms]
+[200 OK, 720B, 20ms]
+[200 OK, 265B, 20ms]
+[200 OK, 416B, 21ms]
+[200 OK, 265B, 21ms]
+  ✓  [Question] new bookings match the status (1 if 201, 0 otherwise)
+
+↳ API-015 Reversed dates (room 2, D+311 to D+309)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 27ms]
+[200 OK, 265B, 29ms]
+[200 OK, 418B, 30ms]
+[200 OK, 416B, 31ms]
+[200 OK, 265B, 30ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 4ms]
+  ✓  [Status] 409 · 4 ms
+  ┌
+  │ 'NOTE API-015 Reversed dates (room 2, D+311 to D+309):
+  │  sent {"roomid":2,"firstname":"Maria","lastname":"Gonz
+  │ alez","depositpaid":false,"email":"maria.gonzalez@exam
+  │ ple.com","phone":"01234567890","bookingdates":{"checki
+  │ n":"2027-10-06","checkout":"2027-10-04"}} · status 409
+  │ , body {"error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  8. [Question] status 400 (409 is a Question, PO-7)
+  9. [Fail] AC8: the message names Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 22ms]
+[200 OK, 418B, 22ms]
+[200 OK, 416B, 23ms]
+[200 OK, 265B, 24ms]
+[200 OK, 265B, 24ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-016 Same day, 0 nights (room 2, D+313)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 16ms]
+[200 OK, 720B, 17ms]
+[200 OK, 265B, 150ms]
+[200 OK, 265B, 155ms]
+[200 OK, 416B, 156ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 14ms]
+  ✓  [Status] 409 · 14 ms
+  ┌
+  │ 'NOTE API-016 Same day, 0 nights (room 2, D+313): sent
+  │  {"roomid":2,"firstname":"Maria","lastname":"Gonzalez"
+  │ ,"depositpaid":false,"email":"maria.gonzalez@example.c
+  │ om","phone":"01234567890","bookingdates":{"checkin":"2
+  │ 027-10-08","checkout":"2027-10-08"}} · status 409, bod
+  │ y {"error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 10. [Question] status 400 (409 is a Question, PO-7)
+ 11. [Fail] AC8: the message names Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 19ms]
+[200 OK, 418B, 20ms]
+[200 OK, 265B, 28ms]
+[200 OK, 265B, 29ms]
+[200 OK, 416B, 30ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-017 No bookingdates (room 2)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 17ms]
+[200 OK, 720B, 18ms]
+[200 OK, 265B, 19ms]
+[200 OK, 416B, 19ms]
+[200 OK, 265B, 20ms]
+  POST http://localhost:3003/api/booking [500 Internal Server Error, 308B, 31.1s]
+  ✓  [Status] 500 · 31130 ms
+  ┌
+  │ 'NOTE API-017 No bookingdates (room 2): response time 
+  │ 31130 ms (over 2 s; reported, not a verdict)'
+  │ 'NOTE API-017 No bookingdates (room 2): sent {"roomid"
+  │ :2,"firstname":"Maria","lastname":"Gonzalez","depositp
+  │ aid":false,"email":"maria.gonzalez@example.com","phone
+  │ ":"01234567890"} · status 500, body {"errors":["Failed
+  │  to create booking"]}'
+  └
+ 12. [Fail] no 5xx for client input
+ 13. [Question] status 400 (409 is a Question)
+ 14. [Fail] AC8: the message names Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 57ms]
+[200 OK, 265B, 57ms]
+[200 OK, 265B, 57ms]
+[200 OK, 720B, 62ms]
+[200 OK, 416B, 59ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-019a Invalid date 2026-13-45
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 17ms]
+[200 OK, 418B, 19ms]
+[200 OK, 416B, 20ms]
+[200 OK, 265B, 20ms]
+[200 OK, 265B, 20ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 9ms]
+  ✓  [Status] 400 · 9 ms
+  ┌
+  │ 'NOTE API-019a Invalid date 2026-13-45: sent {"roomid"
+  │ :2,"firstname":"Maria","lastname":"Gonzalez","depositp
+  │ aid":false,"email":"maria.gonzalez@example.com","phone
+  │ ":"01234567890","bookingdates":{"checkin":"2026-13-45"
+  │ ,"checkout":"2027-10-11"}} · status 400, body {"errors
+  │ ":["Failed to create booking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+ 15. [Fail] AC8: the message names Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 28ms]
+[200 OK, 418B, 30ms]
+[200 OK, 416B, 31ms]
+[200 OK, 720B, 33ms]
+[200 OK, 265B, 33ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-019b Invalid date abc
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 15ms]
+[200 OK, 418B, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 416B, 17ms]
+[200 OK, 265B, 17ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 7ms]
+  ✓  [Status] 400 · 7 ms
+  ┌
+  │ 'NOTE API-019b Invalid date abc: sent {"roomid":2,"fir
+  │ stname":"Maria","lastname":"Gonzalez","depositpaid":fa
+  │ lse,"email":"maria.gonzalez@example.com","phone":"0123
+  │ 4567890","bookingdates":{"checkin":"abc","checkout":"2
+  │ 027-10-11"}} · status 400, body {"errors":["Failed to 
+  │ create booking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+ 16. [Fail] AC8: the message names Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 19ms]
+[200 OK, 720B, 22ms]
+[200 OK, 416B, 23ms]
+[200 OK, 265B, 23ms]
+[200 OK, 265B, 22ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-019c Past dates (room 2, D-10 to D-8)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 14ms]
+[200 OK, 720B, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 265B, 17ms]
+[200 OK, 416B, 18ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 28ms]
+  ✓  [Status] 201 · 28 ms
+  ┌
+  │ 'NOTE API-019c Past dates (room 2, D-10 to D-8): sent 
+  │ {"roomid":2,"firstname":"Maria","lastname":"Gonzalez",
+  │ "depositpaid":false,"email":"maria.gonzalez@example.co
+  │ m","phone":"01234567890","bookingdates":{"checkin":"20
+  │ 26-11-19","checkout":"2026-11-21"}} · status 201, body
+  │  {"bookingdates":{"checkin":"2026-11-19","checkout":"2
+  │ 026-11-21"},"bookingid":23,"depositpaid":false,"firstn
+  │ ame":"Maria","lastname":"Gonzalez","roomid":2}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 17. [Question] rejected (no AC covers past dates; CAND-08, PO-2)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 572B, 15ms]
+[200 OK, 265B, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 720B, 17ms]
+[200 OK, 416B, 17ms]
+ 18. [Question] nothing stored (no new booking in any room)
+  ┌
+  │ 'NOTE API-019c Past dates (room 2, D-10 to D-8): a def
+  │ ect created 1 booking(s) (ids 23); deleted right away'
+  └
+  DELETE http://localhost:3003/api/booking/23 [202 Accepted, 129B, 7ms]
+
+↳ API-021 Firstname 19 chars
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 416B, 16ms]
+[200 OK, 720B, 19ms]
+[200 OK, 265B, 19ms]
+[200 OK, 418B, 21ms]
+[200 OK, 265B, 20ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-021 Firstname 19 chars: sent {"roomid":3,"fi
+  │ rstname":"Abcdefghijklmnopqrs","lastname":"Gonzalez","
+  │ depositpaid":false,"email":"maria.gonzalez@example.com
+  │ ","phone":"01234567890","bookingdates":{"checkin":"202
+  │ 7-11-06","checkout":"2027-11-07"}} · status 400, body 
+  │ {"errors":["size must be between 3 and 18"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+ 19. [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 21ms]
+[200 OK, 265B, 21ms]
+[200 OK, 720B, 23ms]
+[200 OK, 416B, 22ms]
+[200 OK, 265B, 23ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-022 Lastname 31 chars
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 15ms]
+[200 OK, 720B, 16ms]
+[200 OK, 416B, 18ms]
+[200 OK, 265B, 18ms]
+[200 OK, 265B, 19ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 5ms]
+  ✓  [Status] 400 · 5 ms
+  ┌
+  │ 'NOTE API-022 Lastname 31 chars: sent {"roomid":3,"fir
+  │ stname":"Maria","lastname":"Abcdefghijklmnopqrstuvwxyz
+  │ abcde","depositpaid":false,"email":"maria.gonzalez@exa
+  │ mple.com","phone":"01234567890","bookingdates":{"check
+  │ in":"2027-11-08","checkout":"2027-11-09"}} · status 40
+  │ 0, body {"errors":["size must be between 3 and 30"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+ 20. [Fail] AC8: the message names the field (lastname)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 13ms]
+[200 OK, 720B, 19ms]
+[200 OK, 265B, 23ms]
+[200 OK, 265B, 24ms]
+[200 OK, 416B, 24ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-023 Email test.com
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 20ms]
+[200 OK, 720B, 21ms]
+[200 OK, 418B, 22ms]
+[200 OK, 416B, 23ms]
+[200 OK, 265B, 23ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 309B, 5ms]
+  ✓  [Status] 400 · 5 ms
+  ┌
+  │ 'NOTE API-023 Email test.com: sent {"roomid":3,"firstn
+  │ ame":"Maria","lastname":"Gonzalez","depositpaid":false
+  │ ,"email":"test.com","phone":"01234567890","bookingdate
+  │ s":{"checkin":"2027-11-10","checkout":"2027-11-11"}} ·
+  │  status 400, body {"errors":["must be a well-formed em
+  │ ail address"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+  ✓  [Fail] AC8: the message names the field (email)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 17ms]
+[200 OK, 416B, 18ms]
+[200 OK, 720B, 19ms]
+[200 OK, 265B, 19ms]
+[200 OK, 418B, 30ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-024 Phone 10 chars
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 27ms]
+[200 OK, 418B, 27ms]
+[200 OK, 265B, 27ms]
+[200 OK, 416B, 28ms]
+[200 OK, 265B, 28ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 304B, 8ms]
+  ✓  [Status] 400 · 8 ms
+  ┌
+  │ 'NOTE API-024 Phone 10 chars: sent {"roomid":3,"firstn
+  │ ame":"Maria","lastname":"Gonzalez","depositpaid":false
+  │ ,"email":"maria.gonzalez@example.com","phone":"0123456
+  │ 789","bookingdates":{"checkin":"2027-11-12","checkout"
+  │ :"2027-11-13"}} · status 400, body {"errors":["size mu
+  │ st be between 11 and 21"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+ 21. [Fail] AC8: the message names the field (phone)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 28ms]
+[200 OK, 418B, 29ms]
+[200 OK, 265B, 30ms]
+[200 OK, 416B, 31ms]
+[200 OK, 720B, 32ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-050 Firstname blank
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 416B, 21ms]
+[200 OK, 418B, 23ms]
+[200 OK, 720B, 24ms]
+[200 OK, 265B, 26ms]
+[200 OK, 265B, 27ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-050 Firstname blank: sent {"roomid":3,"first
+  │ name":"   ","lastname":"Gonzalez","depositpaid":false,
+  │ "email":"maria.gonzalez@example.com","phone":"01234567
+  │ 890","bookingdates":{"checkin":"2027-11-18","checkout"
+  │ :"2027-11-19"}} · status 400, body {"errors":["Firstna
+  │ me should not be blank"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+  ✓  [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 23ms]
+[200 OK, 720B, 24ms]
+[200 OK, 418B, 25ms]
+[200 OK, 416B, 26ms]
+[200 OK, 265B, 25ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-051 Firstname 10,000 chars
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 14ms]
+[200 OK, 418B, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 416B, 17ms]
+[200 OK, 265B, 17ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-051 Firstname 10,000 chars: sent {"roomid":3
+  │ ,"firstname":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaa...(10192 chars) · status 400, body {"error
+  │ s":["size must be between 3 and 18"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+ 22. [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 23ms]
+[200 OK, 418B, 24ms]
+[200 OK, 720B, 25ms]
+[200 OK, 416B, 25ms]
+[200 OK, 265B, 26ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-025 No email and no phone
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 16ms]
+[200 OK, 418B, 18ms]
+[200 OK, 265B, 20ms]
+[200 OK, 416B, 20ms]
+[200 OK, 265B, 21ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 6ms]
+  ✓  [Status] 201 · 6 ms
+  ┌
+  │ 'NOTE API-025 No email and no phone: sent {"roomid":3,
+  │ "firstname":"Maria","lastname":"Gonzalez","depositpaid
+  │ ":false,"bookingdates":{"checkin":"2027-11-14","checko
+  │ ut":"2027-11-15"}} · status 201, body {"bookingdates":
+  │ {"checkin":"2027-11-14","checkout":"2027-11-15"},"book
+  │ ingid":24,"depositpaid":false,"firstname":"Maria","las
+  │ tname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 23. [Fail] AC6/AC7: rejected (email and phone are required; CAND-20)
+ 24. [Fail] AC8: the error messages name Email and Phone
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 16ms]
+[200 OK, 418B, 16ms]
+[200 OK, 265B, 18ms]
+[200 OK, 570B, 19ms]
+[200 OK, 265B, 19ms]
+ 25. [Fail] nothing stored (no new booking in any room)
+  ┌
+  │ 'NOTE API-025 No email and no phone: a defect created 
+  │ 1 booking(s) (ids 24); deleted right away'
+  └
+  DELETE http://localhost:3003/api/booking/24 [202 Accepted, 129B, 6ms]
+
+↳ API-026 Empty body
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 19ms]
+[200 OK, 720B, 23ms]
+[200 OK, 265B, 23ms]
+[200 OK, 265B, 24ms]
+[200 OK, 416B, 25ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 371B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-026 Empty body: sent {} · status 400, body {
+  │ "errors":["must be greater than or equal to 1","Firstn
+  │ ame should not be blank","Lastname should not be blank
+  │ "]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400 (409 is a Question)
+ 26. [Fail] AC8: messages name Firstname, Lastname, Email and Phone
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 17ms]
+[200 OK, 720B, 20ms]
+[200 OK, 265B, 19ms]
+[200 OK, 416B, 20ms]
+[200 OK, 265B, 21ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-027 Room 999 does not exist
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 16ms]
+[200 OK, 418B, 17ms]
+[200 OK, 416B, 18ms]
+[200 OK, 265B, 18ms]
+[200 OK, 265B, 19ms]
+  POST http://localhost:3003/api/booking [201 Created, 410B, 14ms]
+  ✓  [Status] 201 · 14 ms
+  ┌
+  │ 'NOTE API-027 Room 999 does not exist: sent {"roomid":
+  │ 999,"firstname":"Maria","lastname":"Gonzalez","deposit
+  │ paid":false,"email":"maria.gonzalez@example.com","phon
+  │ e":"01234567890","bookingdates":{"checkin":"2027-11-16
+  │ ","checkout":"2027-11-17"}} · status 201, body {"booki
+  │ ngdates":{"checkin":"2027-11-16","checkout":"2027-11-1
+  │ 7"},"bookingid":25,"depositpaid":false,"firstname":"Ma
+  │ ria","lastname":"Gonzalez","roomid":999}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 27. [Question] rejected with a 4xx (assumption; H-6, CAND-21)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 12ms]
+[200 OK, 720B, 13ms]
+[200 OK, 265B, 14ms]
+[200 OK, 416B, 15ms]
+[200 OK, 420B, 15ms]
+ 28. [Question] nothing stored (no new booking in any room)
+  ┌
+  │ 'NOTE API-027 Room 999 does not exist: a defect create
+  │ d 1 booking(s) (ids 25); deleted right away'
+  └
+  DELETE http://localhost:3003/api/booking/25 [202 Accepted, 129B, 8ms]
+
+↳ API-052a Lastname O'Brien
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 416B, 16ms]
+[200 OK, 720B, 17ms]
+[200 OK, 418B, 18ms]
+[200 OK, 265B, 19ms]
+[200 OK, 265B, 20ms]
+  POST http://localhost:3003/api/booking [201 Created, 407B, 15ms]
+  ✓  [Status] 201 · 15 ms
+  ┌
+  │ `NOTE API-052a Lastname O'Brien: sent {"roomid":3,"fir
+  │ stname":"Maria","lastname":"O'Brien","depositpaid":fal
+  │ se,"email":"maria.gonzalez@example.com","phone":"01234
+  │ 567890","bookingdates":{"checkin":"2027-11-22","checko
+  │ ut":"2027-11-23"}} · status 201, body {"bookingdates":
+  │ {"checkin":"2027-11-22","checkout":"2027-11-23"},"book
+  │ ingid":26,"depositpaid":false,"firstname":"Maria","las
+  │ tname":"O'Brien","roomid":3}`
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] accepted (201; assumption: valid names)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 14ms]
+[200 OK, 720B, 16ms]
+[200 OK, 265B, 15ms]
+[200 OK, 569B, 18ms]
+[200 OK, 265B, 17ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 29. [Question] stored email is visible in the admin list
+ 30. [Question] stored phone is visible in the admin list
+
+↳ API-052b Firstname José
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 569B, 18ms]
+[200 OK, 418B, 19ms]
+[200 OK, 720B, 20ms]
+[200 OK, 265B, 20ms]
+[200 OK, 265B, 21ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 12ms]
+  ✓  [Status] 201 · 12 ms
+  ┌
+  │ 'NOTE API-052b Firstname José: sent {"roomid":3,"first
+  │ name":"José","lastname":"Gonzalez","depositpaid":false
+  │ ,"email":"maria.gonzalez@example.com","phone":"0123456
+  │ 7890","bookingdates":{"checkin":"2027-11-24","checkout
+  │ ":"2027-11-25"}} · status 201, body {"bookingdates":{"
+  │ checkin":"2027-11-24","checkout":"2027-11-25"},"bookin
+  │ gid":27,"depositpaid":false,"firstname":"José","lastna
+  │ me":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] accepted (201; assumption: valid names)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 723B, 15ms]
+[200 OK, 720B, 17ms]
+[200 OK, 418B, 17ms]
+[200 OK, 265B, 18ms]
+[200 OK, 265B, 18ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 31. [Question] stored email is visible in the admin list
+ 32. [Question] stored phone is visible in the admin list
+
+↳ API-053a roomid 0
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 18ms]
+[200 OK, 418B, 21ms]
+[200 OK, 265B, 22ms]
+[200 OK, 723B, 23ms]
+[200 OK, 265B, 25ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 308B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-053a roomid 0: sent {"roomid":0,"firstname":
+  │ "Maria","lastname":"Gonzalez","depositpaid":false,"ema
+  │ il":"maria.gonzalez@example.com","phone":"01234567890"
+  │ ,"bookingdates":{"checkin":"2027-11-05","checkout":"20
+  │ 27-11-06"}} · status 400, body {"errors":["must be gre
+  │ ater than or equal to 1"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 17ms]
+[200 OK, 720B, 19ms]
+[200 OK, 418B, 19ms]
+[200 OK, 265B, 19ms]
+[200 OK, 723B, 20ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-053b roomid "abc"
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 14ms]
+[200 OK, 418B, 17ms]
+[200 OK, 265B, 18ms]
+[200 OK, 723B, 19ms]
+[200 OK, 265B, 19ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-053b roomid "abc": sent {"roomid":"abc","fir
+  │ stname":"Maria","lastname":"Gonzalez","depositpaid":fa
+  │ lse,"email":"maria.gonzalez@example.com","phone":"0123
+  │ 4567890","bookingdates":{"checkin":"2027-11-05","check
+  │ out":"2027-11-06"}} · status 400, body {"errors":["Fai
+  │ led to create booking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 23ms]
+[200 OK, 265B, 24ms]
+[200 OK, 723B, 25ms]
+[200 OK, 418B, 27ms]
+[200 OK, 720B, 29ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+↳ API-028a firstname 3
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 265B, 15ms]
+[200 OK, 265B, 16ms]
+[200 OK, 720B, 17ms]
+[200 OK, 723B, 17ms]
+[200 OK, 418B, 18ms]
+  POST http://localhost:3003/api/booking [201 Created, 406B, 15ms]
+  ✓  [Status] 201 · 15 ms
+  ┌
+  │ 'NOTE API-028a firstname 3: sent {"roomid":3,"firstnam
+  │ e":"Ana","lastname":"Gonzalez","depositpaid":false,"em
+  │ ail":"maria.gonzalez@example.com","phone":"01234567890
+  │ ","bookingdates":{"checkin":"2027-11-26","checkout":"2
+  │ 027-11-27"}} · status 201, body {"bookingdates":{"chec
+  │ kin":"2027-11-26","checkout":"2027-11-27"},"bookingid"
+  │ :28,"depositpaid":false,"firstname":"Ana","lastname":"
+  │ Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 16ms]
+[200 OK, 875B, 16ms]
+[200 OK, 418B, 17ms]
+[200 OK, 265B, 18ms]
+[200 OK, 265B, 19ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 33. [Question] stored email is visible in the admin list
+ 34. [Question] stored phone is visible in the admin list
+
+↳ API-028b firstname 18
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 15ms]
+[200 OK, 720B, 16ms]
+[200 OK, 875B, 17ms]
+[200 OK, 265B, 17ms]
+[200 OK, 265B, 18ms]
+  POST http://localhost:3003/api/booking [201 Created, 421B, 11ms]
+  ✓  [Status] 201 · 11 ms
+  ┌
+  │ 'NOTE API-028b firstname 18: sent {"roomid":3,"firstna
+  │ me":"Abcdefghijklmnopqr","lastname":"Gonzalez","deposi
+  │ tpaid":false,"email":"maria.gonzalez@example.com","pho
+  │ ne":"01234567890","bookingdates":{"checkin":"2027-11-2
+  │ 9","checkout":"2027-11-30"}} · status 201, body {"book
+  │ ingdates":{"checkin":"2027-11-29","checkout":"2027-11-
+  │ 30"},"bookingid":29,"depositpaid":false,"firstname":"A
+  │ bcdefghijklmnopqr","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 14ms]
+[200 OK, 418B, 15ms]
+[200 OK, 1.04kB, 16ms]
+[200 OK, 265B, 15ms]
+[200 OK, 265B, 15ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 35. [Question] stored email is visible in the admin list
+ 36. [Question] stored phone is visible in the admin list
+
+↳ API-028c lastname 3
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 20ms]
+[200 OK, 418B, 20ms]
+[200 OK, 1.04kB, 21ms]
+[200 OK, 265B, 21ms]
+[200 OK, 265B, 22ms]
+  POST http://localhost:3003/api/booking [201 Created, 403B, 12ms]
+  ✓  [Status] 201 · 12 ms
+  ┌
+  │ 'NOTE API-028c lastname 3: sent {"roomid":3,"firstname
+  │ ":"Maria","lastname":"Lee","depositpaid":false,"email"
+  │ :"maria.gonzalez@example.com","phone":"01234567890","b
+  │ ookingdates":{"checkin":"2027-12-02","checkout":"2027-
+  │ 12-03"}} · status 201, body {"bookingdates":{"checkin"
+  │ :"2027-12-02","checkout":"2027-12-03"},"bookingid":30,
+  │ "depositpaid":false,"firstname":"Maria","lastname":"Le
+  │ e","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 14ms]
+[200 OK, 720B, 15ms]
+[200 OK, 1.19kB, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 265B, 16ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 37. [Question] stored email is visible in the admin list
+ 38. [Question] stored phone is visible in the admin list
+
+↳ API-028d lastname 30
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 14ms]
+[200 OK, 418B, 16ms]
+[200 OK, 265B, 17ms]
+[200 OK, 265B, 18ms]
+[200 OK, 1.19kB, 19ms]
+  POST http://localhost:3003/api/booking [201 Created, 430B, 13ms]
+  ✓  [Status] 201 · 13 ms
+  ┌
+  │ 'NOTE API-028d lastname 30: sent {"roomid":3,"firstnam
+  │ e":"Maria","lastname":"Abcdefghijklmnopqrstuvwxyzabcd"
+  │ ,"depositpaid":false,"email":"maria.gonzalez@example.c
+  │ om","phone":"01234567890","bookingdates":{"checkin":"2
+  │ 027-12-05","checkout":"2027-12-06"}} · status 201, bod
+  │ y {"bookingdates":{"checkin":"2027-12-05","checkout":"
+  │ 2027-12-06"},"bookingid":31,"depositpaid":false,"first
+  │ name":"Maria","lastname":"Abcdefghijklmnopqrstuvwxyzab
+  │ cd","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 16ms]
+[200 OK, 720B, 17ms]
+[200 OK, 265B, 17ms]
+[200 OK, 1.37kB, 19ms]
+[200 OK, 265B, 20ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 39. [Question] stored email is visible in the admin list
+ 40. [Question] stored phone is visible in the admin list
+
+↳ API-028e phone 21
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 17ms]
+[200 OK, 418B, 19ms]
+[200 OK, 1.37kB, 20ms]
+[200 OK, 265B, 22ms]
+[200 OK, 265B, 22ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 16ms]
+  ✓  [Status] 201 · 16 ms
+  ┌
+  │ 'NOTE API-028e phone 21: sent {"roomid":3,"firstname":
+  │ "Maria","lastname":"Gonzalez","depositpaid":false,"ema
+  │ il":"maria.gonzalez@example.com","phone":"012345678901
+  │ 234567890","bookingdates":{"checkin":"2027-12-08","che
+  │ ckout":"2027-12-09"}} · status 201, body {"bookingdate
+  │ s":{"checkin":"2027-12-08","checkout":"2027-12-09"},"b
+  │ ookingid":32,"depositpaid":false,"firstname":"Maria","
+  │ lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 15ms]
+[200 OK, 720B, 17ms]
+[200 OK, 1.52kB, 18ms]
+[200 OK, 265B, 20ms]
+[200 OK, 265B, 21ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] stored room, names and dates match what was sent
+ 41. [Question] stored email is visible in the admin list
+ 42. [Question] stored phone is visible in the admin list
+
+↳ API-030 Admin list without token
+  GET http://localhost:3003/api/booking?roomid=1 [401 Unauthorized, 295B, 5ms]
+  ✓  [Status] 401 · 5 ms
+  ┌
+  │ 'NOTE API-030 Admin list without token: status 401, bo
+  │ dy {"error":"Authentication required"}'
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no booking data in the body
+
+↳ API-032 Login with wrong password
+  POST http://localhost:3003/api/auth/login [401 Unauthorized, 291B, 7ms]
+  ✓  [Status] 401 · 7 ms
+  ┌
+  │ 'NOTE API-032 Login with wrong password: sent [not log
+  │ ged] · status 401, body {"error":"Invalid credentials"
+  │ }'
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no token in the body
+  ┌
+  │ 'NOTE API-032 Login with wrong password: Set-Cookie he
+  │ aders: none'
+  └
+  ✓  [Fail] no token cookie set
+
+↳ API-033 Admin list with token (room 1)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 720B, 11ms]
+  ✓  [Status] 200 · 11 ms
+  ✓  [Fail] 200
+  ┌
+  │ 'NOTE API-033 Admin list with token (room 1): room 1 i
+  │ ds listed 1,21,22; room-1 bookings this run created 21
+  │ ,22'
+  └
+  ✓  [Fail] AC1: A listed with the dates sent
+  ✓  [Fail] every room-1 booking this run created is listed
+
+↳ API-054a GET booking A without token
+  GET http://localhost:3003/api/booking/21 [403 Forbidden, 130B, 7ms]
+  ✓  [Status] 403 · 7 ms
+  ┌
+  │ 'NOTE API-054a GET booking A without token: status 403
+  │ , body '
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no booking data in the body
+
+↳ API-054b PUT booking A without token
+  PUT http://localhost:3003/api/booking/21 [403 Forbidden, 130B, 7ms]
+  ✓  [Status] 403 · 7 ms
+  ┌
+  │ 'NOTE API-054b PUT booking A without token: sent {"roo
+  │ mid":1,"firstname":"Maria","lastname":"Changed","depos
+  │ itpaid":false,"email":"maria.gonzalez@example.com","ph
+  │ one":"01234567890","bookingdates":{"checkin":"2027-09-
+  │ 25","checkout":"2027-09-27"}} · status 403, body '
+  └
+  ✓  [Question] 401 or 403
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 720B, 11ms]
+  ✓  [Fail] A unchanged (lastname still Gonzalez)
+
+↳ API-035 DELETE booking A without token
+  DELETE http://localhost:3003/api/booking/21 [403 Forbidden, 130B, 5ms]
+  ✓  [Status] 403 · 5 ms
+  ┌
+  │ 'NOTE API-035 DELETE booking A without token: status 4
+  │ 03, body '
+  └
+  ✓  [Question] 401 or 403
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 720B, 13ms]
+  ✓  [Fail] A still listed
+
+↳ API-036 Report for room 1
+  GET http://localhost:3003/api/report/room/1 [200 OK, 415B, 245ms]
+  ✓  [Status] 200 · 245 ms
+  ✓  [Question] 200
+  ┌
+  │ 'NOTE API-036 Report for room 1: report entries [{"end
+  │ ":"2026-02-05","start":"2026-02-01","title":"Unavailab
+  │ le"},{"end":"2027-09-27","start":"2027-09-25","title":
+  │ "Unavailable"},{"end":"2027-09-29","start":"2027-09-27
+  │ ","title":"Unavailable"}]'
+  └
+  ✓  [Question] an entry covers A's nights (start D+300, end D+302)
+
+❏ 30 Layer isolation
+↳ API-040 Room service: GET room 999
+  GET http://localhost:3001/room/999 [500 Internal Server Error, 258B, 22ms]
+  ✓  [Status] 500 · 22 ms
+  ┌
+  │ 'NOTE API-040 Room service: GET room 999: Info: room s
+  │ ervice answered 500 with body {"timestamp":"2026-11-29
+  │ T23:42:32.255Z","status":500,"error":"Internal Server 
+  │ Error","path":"/room/999"} (404 here and 500 at the BF
+  │ F: the BFF converts; 500 here: the defect is in the ro
+  │ om service)'
+  └
+  ✓  [Info] recorded
+
+↳ API-041a Booking service: first POST (room 2, D+394-396)
+  POST http://localhost:3000/booking/ [201 Created, 349B, 15ms]
+  ✓  [Status] 201 · 15 ms
+  ┌
+  │ 'NOTE API-041a Booking service: first POST (room 2, D+
+  │ 394-396): Info: first POST 201'
+  └
+  ✓  [Info] recorded
+
+↳ API-041b Booking service: duplicate POST, then delete
+  POST http://localhost:3000/booking/ [409 Conflict, 129B, 1ms]
+  ✓  [Status] 409 · 1 ms
+  ┌
+  │ 'NOTE API-041b Booking service: duplicate POST, then d
+  │ elete: Info: duplicate POST 409, body "" (empty: the B
+  │ FF invents its error body)'
+  └
+  ✓  [Info] recorded
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 572B, 10ms]
+  DELETE http://localhost:3003/api/booking/33 [202 Accepted, 129B, 5ms]
+
+↳ API-042 Booking service: firstname Al (room 3, D+398-399)
+  POST http://localhost:3000/booking/ [400 Bad Request, 872B, 2ms]
+  ✓  [Status] 400 · 2 ms
+  ┌
+  │ 'NOTE API-042 Booking service: firstname Al (room 3, D
+  │ +398-399): Info: service validation 400, fieldErrors [
+  │ "size must be between 3 and 18"], error BAD_REQUEST'
+  └
+  ✓  [Info] recorded
+
+↳ API-043 Booking service: no bookingdates (room 2)
+  POST http://localhost:3000/booking/ [500 Internal Server Error, 258B, 7ms]
+  ✓  [Status] 500 · 7 ms
+  ┌
+  │ 'NOTE API-043 Booking service: no bookingdates (room 2
+  │ ): Info: service without dates 500 in 7 ms, body {"tim
+  │ estamp":"2026-11-29T23:42:32.351Z","status":500,"error
+  │ ":"Internal Server Error","path":"/booking/"} (compare
+  │  with API-017 at the BFF)'
+  └
+  ✓  [Info] recorded
+
+❏ 99 Cleanup
+↳ C1 Cleanup by query (after)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 14ms]
+  ✓  [Status] 200 · 14 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 720B, 13ms]
+  DELETE http://localhost:3003/api/booking/21 [200 OK, 1.52kB, 15ms]
+[200 OK, 418B, 17ms]
+  DELETE http://localhost:3003/api/booking/22   DELETE http://localhost:3003/api/booking/26   DELETE http://localhost:3003/api/booking/27   DELETE http://localhost:3003/api/booking/28   DELETE http://localhost:3003/api/booking/29   DELETE http://localhost:3003/api/booking/30   DELETE http://localhost:3003/api/booking/31   DELETE http://localhost:3003/api/booking/32 [200 OK, 265B, 19ms]
+[200 OK, 265B, 17ms]
+[202 Accepted, 129B, 10ms]
+[202 Accepted, 129B, 12ms]
+[202 Accepted, 129B, 14ms]
+[202 Accepted, 129B, 14ms]
+[202 Accepted, 129B, 15ms]
+[202 Accepted, 129B, 15ms]
+[202 Accepted, 129B, 16ms]
+[202 Accepted, 129B, 17ms]
+[202 Accepted, 129B, 17ms]
+  ┌
+  │ 'cleanup after the run removed 9 booking(s)'
+  └
+
+↳ C2 Nothing left in the window
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 7ms]
+  ✓  [Status] 200 · 7 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 12ms]
+[200 OK, 416B, 13ms]
+[200 OK, 412B, 13ms]
+[200 OK, 265B, 13ms]
+[200 OK, 265B, 12ms]
+  ✓  [Fail] no bookings left in D-15..D-1 or D+290..D+450
+  ┌
+  │ `NOTES ["R00 Create anchor A (room 1, D+300-302): sent
+  │  {\\"roomid\\":1,\\"firstname\\":\\"Maria\\",\\"lastna
+  │ me\\":\\"Gonzalez\\",\\"depositpaid\\":false,\\"email\
+  │ \":\\"maria.gonzalez@example.com\\",\\"phone\\":\\"012
+  │ 34567890\\",\\"bookingdates\\":{\\"checkin\\":\\"2027-
+  │ 09-25\\",\\"checkout\\":\\"2027-09-27\\"}} · status 20
+  │ 1, body {\\"bookingdates\\":{\\"checkin\\":\\"2027-09-
+  │ 25\\",\\"checkout\\":\\"2027-09-27\\"},\\"bookingid\\"
+  │ :21,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\
+  │ ",\\"lastname\\":\\"Gonzalez\\",\\"roomid\\":1}","API-
+  │ 003 GET room 999: status 500, body {\\"timestamp\\":\\
+  │ "2026-11-29T23:41:58.289Z\\",\\"status\\":500,\\"error
+  │ \\":\\"Internal Server Error\\",\\"path\\":\\"/room/99
+  │ 9\\"}","API-005 Availability, free window: expected ro
+  │ oms (from S2) 1,2,3; listed 1,2,3","API-006 Availabili
+  │ ty, A fully inside: listed 2,3","API-007 Availability,
+  │  partial overlap with A: listed 1,2,3","API-008 Availa
+  │ bility, reversed range over A (D+302 to D+299): status
+  │  200, body {\\"rooms\\":[{\\"accessible\\":true,\\"des
+  │ cription\\":\\"Aenean porttitor mauris sit amet lacini
+  │ a molestie. In posuere accumsan aliquet. Maecenas sit 
+  │ amet nisl massa. Interdum et malesuada fames ac ante.\
+  │ \",\\"features\\":[\\"TV\\",\\"WiFi\\",\\"Safe\\"],\\"
+  │ image\\":\\"/images/room1.jpg\\",\\"roomName\\":\\"101
+  │ \\",\\"roomPrice\\":100,\\"roomid\\":1,\\"type\\":\\"S
+  │ ingle\\"},{\\"accessible\\":true,\\"description\\":\\"
+  │ Vestibulum sollicitudin, lectus ac mollis consequat, l
+  │ orem orci ultrices tellus, eleifend euismod tortor dui
+  │  egestas erat. Phasellus et ipsum nisl. \\",\\"feature
+  │ s\\":[\\"TV\\",\\"Radio\\",\\"Safe\\"],\\"image\\":\\"
+  │ /images/room2.jpg\\",\\"roomName\\":\\"102\\",\\"roomP
+  │ rice\\":150,\\"roomid\\":2,\\"type\\":\\"Double\\"},{\
+  │ \"accessible\\":true,\\"description\\":\\"Etiam metus 
+  │ metus, fringilla ac sagittis id, consequat vel neque. 
+  │ Nunc commodo quis nisl nec posuere. Etiam at accumsan 
+  │ ex. \\",\\"features\\":[\\"Radio\\",\\"WiFi\\",\\"Safe
+  │ \\"],\\"image\\":\\"/images/room3.jpg\\",\\"roomName\\
+  │ ":\\"103\\",\\"roomPrice\\":225,\\"roomid\\":3,\\"type
+  │ \\":\\"Suite\\"}]}","API-008 Availability, reversed ra
+  │ nge over A (D+302 to D+299): listed 1,2,3 (if room 1 i
+  │ s missing, the range was swapped; if all rooms are lis
+  │ ted, it was ignored)","API-012 Partial overlap (room 1
+  │ , D+301-303): sent {\\"roomid\\":1,\\"firstname\\":\\"
+  │ Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"depositpaid\
+  │ \":false,\\"email\\":\\"maria.gonzalez@example.com\\",
+  │ \\"phone\\":\\"01234567890\\",\\"bookingdates\\":{\\"c
+  │ heckin\\":\\"2027-09-26\\",\\"checkout\\":\\"2027-09-2
+  │ 8\\"}} · status 409, body {\\"error\\":\\"Failed to cr
+  │ eate booking\\"}","API-018 Encloses A (room 1, D+299-3
+  │ 03): sent {\\"roomid\\":1,\\"firstname\\":\\"Maria\\",
+  │ \\"lastname\\":\\"Gonzalez\\",\\"depositpaid\\":false,
+  │ \\"email\\":\\"maria.gonzalez@example.com\\",\\"phone\
+  │ \":\\"01234567890\\",\\"bookingdates\\":{\\"checkin\\"
+  │ :\\"2027-09-24\\",\\"checkout\\":\\"2027-09-28\\"}} · 
+  │ status 409, body {\\"error\\":\\"Failed to create book
+  │ ing\\"}","API-013 Back-to-back after A (D+302-304): se
+  │ nt {\\"roomid\\":1,\\"firstname\\":\\"Maria\\",\\"last
+  │ name\\":\\"Gonzalez\\",\\"depositpaid\\":false,\\"emai
+  │ l\\":\\"maria.gonzalez@example.com\\",\\"phone\\":\\"0
+  │ 1234567890\\",\\"bookingdates\\":{\\"checkin\\":\\"202
+  │ 7-09-27\\",\\"checkout\\":\\"2027-09-29\\"}} · status 
+  │ 201, body {\\"bookingdates\\":{\\"checkin\\":\\"2027-0
+  │ 9-27\\",\\"checkout\\":\\"2027-09-29\\"},\\"bookingid\
+  │ \":22,\\"depositpaid\\":false,\\"firstname\\":\\"Maria
+  │ \\",\\"lastname\\":\\"Gonzalez\\",\\"roomid\\":1}","AP
+  │ I-014 Back-to-back before A (D+298-300): sent {\\"room
+  │ id\\":1,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"
+  │ Gonzalez\\",\\"depositpaid\\":false,\\"email\\":\\"mar
+  │ ia.gonzalez@example.com\\",\\"phone\\":\\"01234567890\
+  │ \",\\"bookingdates\\":{\\"checkin\\":\\"2027-09-23\\",
+  │ \\"checkout\\":\\"2027-09-25\\"}} · status 409, body {
+  │ \\"error\\":\\"Failed to create booking\\"}","API-015 
+  │ Reversed dates (room 2, D+311 to D+309): sent {\\"room
+  │ id\\":2,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"
+  │ Gonzalez\\",\\"depositpaid\\":false,\\"email\\":\\"mar
+  │ ia.gonzalez@example.com\\",\\"phone\\":\\"01234567890\
+  │ \",\\"bookingdates\\":{\\"checkin\\":\\"2027-10-06\\",
+  │ \\"checkout\\":\\"2027-10-04\\"}} · status 409, body {
+  │ \\"error\\":\\"Failed to create booking\\"}","API-016 
+  │ Same day, 0 nights (room 2, D+313): sent {\\"roomid\\"
+  │ :2,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"Gonza
+  │ lez\\",\\"depositpaid\\":false,\\"email\\":\\"maria.go
+  │ nzalez@example.com\\",\\"phone\\":\\"01234567890\\",\\
+  │ "bookingdates\\":{\\"checkin\\":\\"2027-10-08\\",\\"ch
+  │ eckout\\":\\"2027-10-08\\"}} · status 409, body {\\"er
+  │ ror\\":\\"Failed to create booking\\"}","API-017 No bo
+  │ okingdates (room 2): response time 31130 ms (over 2 s;
+  │  reported, not a verdict)","API-017 No bookingdates (r
+  │ oom 2): sent {\\"roomid\\":2,\\"firstname\\":\\"Maria\
+  │ \",\\"lastname\\":\\"Gonzalez\\",\\"depositpaid\\":fal
+  │ se,\\"email\\":\\"maria.gonzalez@example.com\\",\\"pho
+  │ ne\\":\\"01234567890\\"} · status 500, body {\\"errors
+  │ \\":[\\"Failed to create booking\\"]}","API-019a Inval
+  │ id date 2026-13-45: sent {\\"roomid\\":2,\\"firstname\
+  │ \":\\"Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"deposi
+  │ tpaid\\":false,\\"email\\":\\"maria.gonzalez@example.c
+  │ om\\",\\"phone\\":\\"01234567890\\",\\"bookingdates\\"
+  │ :{\\"checkin\\":\\"2026-13-45\\",\\"checkout\\":\\"202
+  │ 7-10-11\\"}} · status 400, body {\\"errors\\":[\\"Fail
+  │ ed to create booking\\"]}","API-019b Invalid date abc:
+  │  sent {\\"roomid\\":2,\\"firstname\\":\\"Maria\\",\\"l
+  │ astname\\":\\"Gonzalez\\",\\"depositpaid\\":false,\\"e
+  │ mail\\":\\"maria.gonzalez@example.com\\",\\"phone\\":\
+  │ \"01234567890\\",\\"bookingdates\\":{\\"checkin\\":\\"
+  │ abc\\",\\"checkout\\":\\"2027-10-11\\"}} · status 400,
+  │  body {\\"errors\\":[\\"Failed to create booking\\"]}"
+  │ ,"API-019c Past dates (room 2, D-10 to D-8): sent {\\"
+  │ roomid\\":2,\\"firstname\\":\\"Maria\\",\\"lastname\\"
+  │ :\\"Gonzalez\\",\\"depositpaid\\":false,\\"email\\":\\
+  │ "maria.gonzalez@example.com\\",\\"phone\\":\\"01234567
+  │ 890\\",\\"bookingdates\\":{\\"checkin\\":\\"2026-11-19
+  │ \\",\\"checkout\\":\\"2026-11-21\\"}} · status 201, bo
+  │ dy {\\"bookingdates\\":{\\"checkin\\":\\"2026-11-19\\"
+  │ ,\\"checkout\\":\\"2026-11-21\\"},\\"bookingid\\":23,\
+  │ \"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"
+  │ lastname\\":\\"Gonzalez\\",\\"roomid\\":2}","API-019c 
+  │ Past dates (room 2, D-10 to D-8): a defect created 1 b
+  │ ooking(s) (ids 23); deleted right away","API-021 First
+  │ name 19 chars: sent {\\"roomid\\":3,\\"firstname\\":\\
+  │ "Abcdefghijklmnopqrs\\",\\"lastname\\":\\"Gonzalez\\",
+  │ \\"depositpaid\\":false,\\"email\\":\\"maria.gonzalez@
+  │ example.com\\",\\"phone\\":\\"01234567890\\",\\"bookin
+  │ gdates\\":{\\"checkin\\":\\"2027-11-06\\",\\"checkout\
+  │ \":\\"2027-11-07\\"}} · status 400, body {\\"errors\\"
+  │ :[\\"size must be between 3 and 18\\"]}","API-022 Last
+  │ name 31 chars: sent {\\"roomid\\":3,\\"firstname\\":\\
+  │ "Maria\\",\\"lastname\\":\\"Abcdefghijklmnopqrstuvwxyz
+  │ abcde\\",\\"depositpaid\\":false,\\"email\\":\\"maria.
+  │ gonzalez@example.com\\",\\"phone\\":\\"01234567890\\",
+  │ \\"bookingdates\\":{\\"checkin\\":\\"2027-11-08\\",\\"
+  │ checkout\\":\\"2027-11-09\\"}} · status 400, body {\\"
+  │ errors\\":[\\"size must be between 3 and 30\\"]}","API
+  │ -023 Email test.com: sent {\\"roomid\\":3,\\"firstname
+  │ \\":\\"Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"depos
+  │ itpaid\\":false,\\"email\\":\\"test.com\\",\\"phone\\"
+  │ :\\"01234567890\\",\\"bookingdates\\":{\\"checkin\\":\
+  │ \"2027-11-10\\",\\"checkout\\":\\"2027-11-11\\"}} · st
+  │ atus 400, body {\\"errors\\":[\\"must be a well-formed
+  │  email address\\"]}","API-024 Phone 10 chars: sent {\\
+  │ "roomid\\":3,\\"firstname\\":\\"Maria\\",\\"lastname\\
+  │ ":\\"Gonzalez\\",\\"depositpaid\\":false,\\"email\\":\
+  │ \"maria.gonzalez@example.com\\",\\"phone\\":\\"0123456
+  │ 789\\",\\"bookingdates\\":{\\"checkin\\":\\"2027-11-12
+  │ \\",\\"checkout\\":\\"2027-11-13\\"}} · status 400, bo
+  │ dy {\\"errors\\":[\\"size must be between 11 and 21\\"
+  │ ]}","API-050 Firstname blank: sent {\\"roomid\\":3,\\"
+  │ firstname\\":\\"   \\",\\"lastname\\":\\"Gonzalez\\",\
+  │ \"depositpaid\\":false,\\"email\\":\\"maria.gonzalez@e
+  │ xample.com\\",\\"phone\\":\\"01234567890\\",\\"booking
+  │ dates\\":{\\"checkin\\":\\"2027-11-18\\",\\"checkout\\
+  │ ":\\"2027-11-19\\"}} · status 400, body {\\"errors\\":
+  │ [\\"Firstname should not be blank\\"]}","API-051 First
+  │ name 10,000 chars: sent {\\"roomid\\":3,\\"firstname\\
+  │ ":\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  │ aa...(10192 chars) · status 400, body {\\"errors\\":[\
+  │ \"size must be between 3 and 18\\"]}","API-025 No emai
+  │ l and no phone: sent {\\"roomid\\":3,\\"firstname\\":\
+  │ \"Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"depositpai
+  │ d\\":false,\\"bookingdates\\":{\\"checkin\\":\\"2027-1
+  │ 1-14\\",\\"checkout\\":\\"2027-11-15\\"}} · status 201
+  │ , body {\\"bookingdates\\":{\\"checkin\\":\\"2027-11-1
+  │ 4\\",\\"checkout\\":\\"2027-11-15\\"},\\"bookingid\\":
+  │ 24,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\"
+  │ ,\\"lastname\\":\\"Gonzalez\\",\\"roomid\\":3}","API-0
+  │ 25 No email and no phone: a defect created 1 booking(s
+  │ ) (ids 24); deleted right away","API-026 Empty body: s
+  │ ent {} · status 400, body {\\"errors\\":[\\"must be gr
+  │ eater than or equal to 1\\",\\"Firstname should not be
+  │  blank\\",\\"Lastname should not be blank\\"]}","API-0
+  │ 27 Room 999 does not exist: sent {\\"roomid\\":999,\\"
+  │ firstname\\":\\"Maria\\",\\"lastname\\":\\"Gonzalez\\"
+  │ ,\\"depositpaid\\":false,\\"email\\":\\"maria.gonzalez
+  │ @example.com\\",\\"phone\\":\\"01234567890\\",\\"booki
+  │ ngdates\\":{\\"checkin\\":\\"2027-11-16\\",\\"checkout
+  │ \\":\\"2027-11-17\\"}} · status 201, body {\\"bookingd
+  │ ates\\":{\\"checkin\\":\\"2027-11-16\\",\\"checkout\\"
+  │ :\\"2027-11-17\\"},\\"bookingid\\":25,\\"depositpaid\\
+  │ ":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"
+  │ Gonzalez\\",\\"roomid\\":999}","API-027 Room 999 does 
+  │ not exist: a defect created 1 booking(s) (ids 25); del
+  │ eted right away","API-052a Lastname O'Brien: sent {\\"
+  │ roomid\\":3,\\"firstname\\":\\"Maria\\",\\"lastname\\"
+  │ :\\"O'Brien\\",\\"depositpaid\\":false,\\"email\\":\\"
+  │ maria.gonzalez@example.com\\",\\"phone\\":\\"012345678
+  │ 90\\",\\"bookingdates\\":{\\"checkin\\":\\"2027-11-22\
+  │ \",\\"checkout\\":\\"2027-11-23\\"}} · status 201, bod
+  │ y {\\"bookingdates\\":{\\"checkin\\":\\"2027-11-22\\",
+  │ \\"checkout\\":\\"2027-11-23\\"},\\"bookingid\\":26,\\
+  │ "depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"l
+  │ astname\\":\\"O'Brien\\",\\"roomid\\":3}","API-052b Fi
+  │ rstname José: sent {\\"roomid\\":3,\\"firstname\\":\\"
+  │ José\\",\\"lastname\\":\\"Gonzalez\\",\\"depositpaid\\
+  │ ":false,\\"email\\":\\"maria.gonzalez@example.com\\",\
+  │ \"phone\\":\\"01234567890\\",\\"bookingdates\\":{\\"ch
+  │ eckin\\":\\"2027-11-24\\",\\"checkout\\":\\"2027-11-25
+  │ \\"}} · status 201, body {\\"bookingdates\\":{\\"ch`..
+  │ . 5117 more characters
+  └
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                377 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                106 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                 41 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                221 │                 42 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 34.5s                                         │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 75.19kB (approx)                             │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 103ms [min: 1ms, max: 31.1s, s.d.: 1600ms] │
+└───────────────────────────────────────────────────────────────────┘
+
+[31m   # [39m[31m failure        [39m[31m detail                                                                                                                                                                            [39m
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 01.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / R00 Create anchor A (room 1, D+300-302)"                                                                                                                  
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 02.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / R00 Create anchor A (room 1, D+300-302)"                                                                                                                  
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 03.  AssertionError  [Fail] no 5xx for client input                                                                                                                                                    
+                      expected 500 to be below 500                                                                                                                                                      
+                      at assertion:0 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-003 GET room 999"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 04.  AssertionError  [Question] 404                                                                                                                                                                    
+                      expected 500 to deeply equal 404                                                                                                                                                  
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-003 GET room 999"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 05.  AssertionError  [Question] room 1 not listed (assumption based on AC10; H-2, CAND-18)                                                                                                             
+                      expected [ 1, 2, 3 ] to not include 1                                                                                                                                             
+                      at assertion:0 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-007 Availability, partial overlap with A"                                                                                                             
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 06.  AssertionError  [Question] a 4xx, or a 200 with no rooms listed (assumption based on AC11)                                                                                                        
+                      status 200, rooms 1,2,3: expected false to deeply equal true                                                                                                                      
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-008 Availability, reversed range over A (D+302 to D+299)"                                                                                             
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 07.  AssertionError  [Question] 201, back-to-back allowed (assumption; H-3, PO-8)                                                                                                                      
+                      expected 409 to deeply equal 201                                                                                                                                                  
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-014 Back-to-back before A (D+298-300)"                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 08.  AssertionError  [Question] status 400 (409 is a Question, PO-7)                                                                                                                                   
+                      expected 409 to deeply equal 400                                                                                                                                                  
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-015 Reversed dates (room 2, D+311 to D+309)"                                                                                                          
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 09.  AssertionError  [Fail] AC8: the message names Check In or Check Out                                                                                                                               
+                      messages: failed to create booking: expected false to deeply equal true                                                                                                           
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-015 Reversed dates (room 2, D+311 to D+309)"                                                                                                          
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 10.  AssertionError  [Question] status 400 (409 is a Question, PO-7)                                                                                                                                   
+                      expected 409 to deeply equal 400                                                                                                                                                  
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-016 Same day, 0 nights (room 2, D+313)"                                                                                                               
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 11.  AssertionError  [Fail] AC8: the message names Check In or Check Out                                                                                                                               
+                      messages: failed to create booking: expected false to deeply equal true                                                                                                           
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-016 Same day, 0 nights (room 2, D+313)"                                                                                                               
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 12.  AssertionError  [Fail] no 5xx for client input                                                                                                                                                    
+                      expected 500 to be below 500                                                                                                                                                      
+                      at assertion:0 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-017 No bookingdates (room 2)"                                                                                                                         
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 13.  AssertionError  [Question] status 400 (409 is a Question)                                                                                                                                         
+                      expected 500 to deeply equal 400                                                                                                                                                  
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-017 No bookingdates (room 2)"                                                                                                                         
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 14.  AssertionError  [Fail] AC8: the message names Check In or Check Out                                                                                                                               
+                      messages: failed to create booking: expected false to deeply equal true                                                                                                           
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-017 No bookingdates (room 2)"                                                                                                                         
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 15.  AssertionError  [Fail] AC8: the message names Check In or Check Out                                                                                                                               
+                      messages: failed to create booking: expected false to deeply equal true                                                                                                           
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-019a Invalid date 2026-13-45"                                                                                                                         
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 16.  AssertionError  [Fail] AC8: the message names Check In or Check Out                                                                                                                               
+                      messages: failed to create booking: expected false to deeply equal true                                                                                                           
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-019b Invalid date abc"                                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 17.  AssertionError  [Question] rejected (no AC covers past dates; CAND-08, PO-2)                                                                                                                      
+                      expected 201 to be within 400..499                                                                                                                                                
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-019c Past dates (room 2, D-10 to D-8)"                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 18.  AssertionError  [Question] nothing stored (no new booking in any room)                                                                                                                            
+                      new ids 23: expected 1 to deeply equal +0                                                                                                                                         
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-019c Past dates (room 2, D-10 to D-8)"                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 19.  AssertionError  [Fail] AC8: the message names the field (firstname)                                                                                                                               
+                      messages: size must be between 3 and 18: expected false to deeply equal true                                                                                                      
+                      at assertion:3 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-021 Firstname 19 chars"                                                                                                                               
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 20.  AssertionError  [Fail] AC8: the message names the field (lastname)                                                                                                                                
+                      messages: size must be between 3 and 30: expected false to deeply equal true                                                                                                      
+                      at assertion:3 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-022 Lastname 31 chars"                                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 21.  AssertionError  [Fail] AC8: the message names the field (phone)                                                                                                                                   
+                      messages: size must be between 11 and 21: expected false to deeply equal true                                                                                                     
+                      at assertion:3 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-024 Phone 10 chars"                                                                                                                                   
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 22.  AssertionError  [Fail] AC8: the message names the field (firstname)                                                                                                                               
+                      messages: size must be between 3 and 18: expected false to deeply equal true                                                                                                      
+                      at assertion:3 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-051 Firstname 10,000 chars"                                                                                                                           
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 23.  AssertionError  [Fail] AC6/AC7: rejected (email and phone are required; CAND-20)                                                                                                                  
+                      expected 201 to be within 400..499                                                                                                                                                
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-025 No email and no phone"                                                                                                                            
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 24.  AssertionError  [Fail] AC8: the error messages name Email and Phone                                                                                                                               
+                      expected '' to include 'email'                                                                                                                                                    
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-025 No email and no phone"                                                                                                                            
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 25.  AssertionError  [Fail] nothing stored (no new booking in any room)                                                                                                                                
+                      new ids 24: expected 1 to deeply equal +0                                                                                                                                         
+                      at assertion:3 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-025 No email and no phone"                                                                                                                            
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 26.  AssertionError  [Fail] AC8: messages name Firstname, Lastname, Email and Phone                                                                                                                    
+                      messages: must be greater than or equal to 1 | firstname should not be blank | lastname should not be blank: expected 'must be greater than or equal to 1 | …' to include 'email' 
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-026 Empty body"                                                                                                                                       
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 27.  AssertionError  [Question] rejected with a 4xx (assumption; H-6, CAND-21)                                                                                                                         
+                      expected 201 to be within 400..499                                                                                                                                                
+                      at assertion:1 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-027 Room 999 does not exist"                                                                                                                          
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 28.  AssertionError  [Question] nothing stored (no new booking in any room)                                                                                                                            
+                      new ids 25: expected 1 to deeply equal +0                                                                                                                                         
+                      at assertion:2 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-027 Room 999 does not exist"                                                                                                                          
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 29.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-052a Lastname O'Brien"                                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 30.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-052a Lastname O'Brien"                                                                                                                                
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 31.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-052b Firstname José"                                                                                                                                  
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 32.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-052b Firstname José"                                                                                                                                  
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 33.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028a firstname 3"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 34.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028a firstname 3"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 35.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028b firstname 18"                                                                                                                                    
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 36.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028b firstname 18"                                                                                                                                    
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 37.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028c lastname 3"                                                                                                                                      
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 38.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028c lastname 3"                                                                                                                                      
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 39.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028d lastname 30"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 40.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028d lastname 30"                                                                                                                                     
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 41.  AssertionError  [Question] stored email is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:4 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028e phone 21"                                                                                                                                        
+[90m     [39m[90m                [39m[90m                                                                                                                                                                                   [39m
+ 42.  AssertionError  [Question] stored phone is visible in the admin list                                                                                                                              
+                      expected undefined to not deeply equal undefined                                                                                                                                  
+                      at assertion:5 in test-script                                                                                                                                                     
+                      inside "20 Regression / API-028e phone 21"                                                                                                                                        
