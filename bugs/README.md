@@ -4,6 +4,7 @@
 **Environments:**
 - **Demo:** https://automationintesting.online. Exploration ran 2026-10-17 to 2026-10-19, plus a partial run on 2026-11-23. Down since 2026-11-23.
 - **Local:** restful-booker-platform at commit `efe2deb`, run 2026-11-25. Re-checks on 2026-11-26.
+- **Local API:** the same copy, tested through its API layer with Postman/Newman on 2026-11-29 (`runs/api/`). BUG-01 and BUG-05 have an "API evidence" section.
 
 Each report keeps the original October evidence and adds a **"Re-test on the local copy"** section.
 
@@ -17,7 +18,7 @@ Each report keeps the original October evidence and adds a **"Re-test on the loc
 | [BUG-05](BUG-05.md) | Low | Validation messages don't name the field | Reproduced · AC8 clarified, waiting for PO confirmation (PO-6) |
 | [BUG-07](BUG-07.md) | Low | "Amenities" link goes nowhere | Reproduced · **Needs PO decision** (PO-5) |
 
-**Candidates:** [CANDIDATES.md](CANDIDATES.md) (CAND-08 to CAND-21) · **Questions for the PO:** [PO-DECISIONS.md](PO-DECISIONS.md)
+**Candidates:** [CANDIDATES.md](CANDIDATES.md) (CAND-08 to CAND-22; the two High ones from the API work are CAND-18, availability ignores partial overlaps, and CAND-22, the admin inbox is readable without login) · **Questions for the PO:** [PO-DECISIONS.md](PO-DECISIONS.md)
 
 ## Severity scale
 
