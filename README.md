@@ -1,5 +1,7 @@
 # AI QA Team
 
+[![API Smoke (baseline check)](https://github.com/jjservaldez/ai-qa-team/actions/workflows/api-smoke.yml/badge.svg)](https://github.com/jjservaldez/ai-qa-team/actions/workflows/api-smoke.yml)
+
 A team of AI agents that design, review and run manual test cases and API tests, led by a human QA lead. The case study tests a real booking flow end to end, through the UI and through its API. Every prompt, run, review and verdict is in this repo, unedited.
 
 **App under test:** Shady Meadows B&B booking flow ([restful-booker-platform](https://github.com/mwinteringham/restful-booker-platform)) · **QA lead:** Jose Serna, QA Engineer
@@ -12,7 +14,7 @@ A team of AI agents that design, review and run manual test cases and API tests,
 | **Peer Reviewer** | Live | Independent second set of eyes. Read-only, clean context. Reviews suites, UI and API runs, and agent definitions, each against its own [checklist](reviewer/checklists/README.md) | [.claude/agents/peer-reviewer.md](.claude/agents/peer-reviewer.md) · [reviewer/](reviewer/README.md) |
 | **QA Lead** (human) | — | Approves prompts, triages every review comment, owns severity and verdict rules, talks to the PO | [lessons-learned.md](lessons-learned.md) |
 | **Executor** | Live | Runs the cases in a real browser through Playwright MCP and records evidence. Defined as a subagent with the rules learned from the manual run and its reviews | [.claude/agents/executor.md](.claude/agents/executor.md) · [.mcp.json](.mcp.json) |
-| **API Tester** | Live | Designs API cases from the ACs and from reading the app's code (with stated hypotheses), runs them with Postman and Newman, and calls each service directly to show which layer a defect lives in | [api/](api/README.md) |
+| **API Tester** | Live | Designs API cases from the ACs and from reading the app's code (with stated hypotheses), checks everything before a run, reports after it, and calls each service directly to show which layer a defect lives in. Newman runs by hand or in CI; the agent never handles the password | [.claude/agents/api-tester.md](.claude/agents/api-tester.md) · [api/](api/README.md) |
 | **Data Validator** | Built, not wired in | Checks booking data with SQL; its `--check` mode is verified by mutation | [shady-meadows-sql](https://github.com/jjservaldez/shady-meadows-sql) |
 | **Reporter** | Planned | Drafts bug reports from the Executor's evidence, then sends them back through the Reviewer | — |
 
@@ -78,6 +80,16 @@ The same booking flow, tested at the layer the browser calls (`localhost:3003/ap
 
 Runs and triage: [runs/api/](runs/api/) · [triage](runs/api/2026-11-29-triage.md) · Reviews: [design](reviewer/results/api-test-cases-review-a.md), [first run](reviewer/results/api-run-2026-11-29-review-a.md), [final run](reviewer/results/api-run-final-2026-11-29-review-a.md)
 
+### The API Smoke in CI (2026-11-30)
+
+Every pull request that touches `api/` runs the Smoke suite in GitHub Actions ([workflow](.github/workflows/api-smoke.yml)). The job builds the app at the pinned commit, starts it, runs the health check and Newman, and **compares every verdict with a baseline** ([api/baseline/smoke.json](api/baseline/smoke.json)). It takes about 4 minutes.
+
+- **What makes it fail:** a verdict that changes in either direction, a missing or new case, or a setup or cleanup problem. Known bugs keep the suite gate RED (BUG-01 and BUG-05), and that is expected: a gate that is always red tells nobody anything, while a changed verdict always means something.
+- **When a bug gets fixed,** its case turns Pass, the job fails on purpose, and the baseline changes only through the triage that confirms the fix.
+- **Secrets:** the admin password comes from a repository secret. The job checks the run files for it before uploading them, and never uploads the Newman JSON (it holds the login body).
+- **First runs:** 3 Pass, 1 Fail, 1 Question, the same as the local runs, and the baseline check passed. The verdict table and the baseline check are in each job's summary and artifact.
+- **How it got here:** the API Tester agent couldn't run Newman, because Claude Code's permission system blocks a command that carries the password. So the QA lead runs it locally, CI runs it on every PR, and the agent checks before and reports after. Two more review rounds (design v3.4 and v3.5) made the logs show every id a check relies on, and limited the inbox cleanup to the run's own messages.
+
 ### Key findings
 
 1. **A second agent finds what the first one misses, but the human decides.** The reviewer's severity labels weren't stable between passes, so every comment goes through my triage (L-30).
@@ -129,6 +141,7 @@ The public demo (automationintesting.online) is shared, resets its data and has 
 | Tools | JDK 27, **Maven 3.9.14** (3.10 rejects the project's version format), Node 24 |
 | Run | `bash build_locally.sh` once, then `bash run_locally.sh` → http://localhost:3003 |
 | Health check before every run | `GET /api/room/1`, `/2`, `/3` return 200 (L-24) |
+| API Smoke in CI | GitHub Actions, Java 26 and Maven 3.9.14, same commit: [.github/workflows/api-smoke.yml](.github/workflows/api-smoke.yml) |
 
 To re-run the suite, reset the data first by restarting `run_locally.sh` without `-e`. The cases use fixed dates and would collide with earlier bookings.
 
@@ -158,11 +171,12 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 ## Repository structure
 
 ```
-.claude/agents/   peer-reviewer and executor subagents
+.claude/agents/   peer-reviewer, executor and api-tester subagents
+.github/workflows/ api-smoke: the API Smoke with a baseline check on every PR
 .mcp.json         Playwright MCP (pinned version) for the executor
 .claude/skills/   env-health-check (pre-run check, with script) · run-prompt-version (the v1–v5 process)
 prompts/          Designer prompts v1–v6 and CHANGELOG
-api/              API tests: endpoint map, test design, Postman collection, Newman scripts
+api/              API tests: endpoint map, test design, collection generator, Postman collection, Newman scripts, CI baseline
 runs/             raw generator output per version, UI execution results, and API runs (runs/api/)
 reviewer/         reviewer inputs, checklists per kind of work, unedited reviews, cross-version comparison
 evaluation/       rubric reviews and the v1–v3 analysis
@@ -178,11 +192,11 @@ lessons-learned.md
 - The Executor is still an agent session I run by hand. Its timings are agent speed, not a manual estimate, and some fields were set by script instead of typed. Each case records its method.
 - The reference bugs were found by the same person who reviewed the output.
 - The local build and the public demo can differ (BUG-03, CAND-10). Each finding records which environment it was seen in.
-- The API tests ran only on the local copy (development build). The cause of CAND-19's 31 s (likely retries in the frontend's API layer) is inferred, not yet shown from logs.
+- The API tests ran only on the local copy (development build) and in CI with the same build. CI runs only the Smoke; Regression and the race still run by hand. The cause of CAND-19's 31 s (likely retries in the frontend's API layer) is inferred, not yet shown from logs.
 - Smoke is a short gate. Its partial coverage is deliberate: AC5–AC7 and AC11 have more cases in Regression and Full, concurrency is in Regression (TC-033) and Full (TC-034), refresh and Back are in Full (TC-042, TC-044, TC-045), and no case yet covers 5xx responses.
 
 ## Next steps
 
 1. **Reporter with Jira.** Bug drafts go through the Reviewer, and I approve them before any ticket is created.
-2. **API tests in CI.** A GitHub Actions job that starts the app and runs the Newman Smoke on every push.
+2. **More of the API suite in CI.** Regression and the race, on a schedule, with their own baseline.
 3. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
