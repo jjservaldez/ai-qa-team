@@ -2118,7 +2118,7 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "L.setBody(L.body(3, 341, 342, { roomid: 0 }));",
+                  "L.setBody(L.body(3, 378, 379, { roomid: 0 }));",
                   "L.snapshot('snapBefore');"
                 ]
               }
@@ -2175,7 +2175,7 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "L.setBody(L.body(3, 341, 342, { roomid: 'abc' }));",
+                  "L.setBody(L.body(3, 378, 379, { roomid: 'abc' }));",
                   "L.snapshot('snapBefore');"
                 ]
               }

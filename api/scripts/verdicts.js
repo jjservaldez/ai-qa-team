@@ -3,6 +3,7 @@
 // Usage: node api/scripts/verdicts.js <newman-report.json> [suite name]
 // Verdict rule (api/test-cases.md): a failed [Blocked] check -> Blocked; else a failed [Fail] check -> Fail;
 // else a failed [Question] check -> Question; [Info] cases -> Info; otherwise Pass.
+// A case where no check besides [Status] ran is Blocked ("no checks ran").
 // Setup and cleanup steps (and the API-031 login) are listed separately.
 const fs = require('fs');
 const os = require('os');
@@ -51,13 +52,17 @@ for (const list of groups.values()) {
   if (failed.some(a => a.startsWith('[Question]'))) verdict = 'Question';
   if (failed.some(a => a.startsWith('[Fail]'))) verdict = 'Fail';
   if (failed.some(a => a.startsWith('[Blocked]')) || scriptErrors.length) verdict = 'Blocked';
+  // A case where no check besides [Status] ran is never a Pass (no evidence): Blocked.
+  const ranChecks = assertions.filter(a => !a.assertion.startsWith('[Status] '));
+  const noChecks = /^API-/.test(name) && ranChecks.length === 0;
+  if (noChecks) verdict = 'Blocked';
   const row = {
     name,
     ticket: tickets[main.item.id] || '',
     verdict,
     status: code || (main.requestError ? 'no response' : ''),
     ms,
-    failed: failed.concat(scriptErrors.map(e => `script error: ${e.error.message}`)),
+    failed: failed.concat(scriptErrors.map(e => `script error: ${e.error.message}`), noChecks ? ['no checks ran'] : []),
   };
   if (/^API-/.test(name) && name !== 'API-031 Login') finalRows.push(row); else support.push(row);
 }
