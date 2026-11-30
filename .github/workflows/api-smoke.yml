@@ -1,0 +1,133 @@
+name: API Smoke (baseline check)
+
+# Builds the app under test (restful-booker-platform at the pinned commit), runs the API Smoke suite
+# with Newman, and compares every verdict with api/baseline/smoke.json.
+# QA lead decision 2026-11-30 (option A): the job fails only when a verdict changes or setup/cleanup
+# has a problem. Known bugs (BUG-01, BUG-05) keep the suite gate RED and are expected.
+
+on:
+  pull_request:
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: api-smoke
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_COMMIT: efe2deb8ce02db541adbf9d3a6604caf5fbdaae6
+  MAVEN_VERSION: 3.9.14
+  TZ: America/Mexico_City
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_DIR: ${{ github.workspace }}/app
+    defaults:
+      run:
+        shell: bash   # bash -eo pipefail: a failing command inside a pipe fails the step
+    steps:
+      - name: Check out ai-qa-team
+        uses: actions/checkout@v4
+
+      - name: Check out the app under test (pinned commit)
+        uses: actions/checkout@v4
+        with:
+          repository: mwinteringham/restful-booker-platform
+          ref: ${{ env.APP_COMMIT }}
+          path: app
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '26'
+          cache: maven
+
+      - name: Set up Maven ${{ env.MAVEN_VERSION }} (3.10.x fails on this POM, L-34)
+        run: |
+          curl -fsSL "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Record tool versions
+        run: |
+          java -version 2>&1 | head -1
+          mvn -v | head -1
+          node -v
+          git -C "$APP_DIR" rev-parse HEAD
+
+      - name: Build the app (same as build_locally.sh, without its E2E run)
+        working-directory: app
+        run: mvn -B clean install
+
+      - name: Start the app (run_locally.sh, no E2E)
+        working-directory: app
+        run: |
+          nohup bash ./run_locally.sh > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do
+            grep -q "APPLICATION READY" "$RUNNER_TEMP/app.log" && break
+            sleep 5
+          done
+          grep -q "APPLICATION READY" "$RUNNER_TEMP/app.log" || { tail -50 "$RUNNER_TEMP/app.log"; exit 1; }
+
+      - name: Health check (READY with 3 seeded bookings)
+        run: bash .claude/skills/env-health-check/scripts/health_check.sh http://localhost:3003
+
+      - name: Run the API Smoke suite
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -o pipefail
+          [ -n "${ADMIN_PASSWORD:-}" ] || { echo "The ADMIN_PASSWORD repository secret is not set."; exit 1; }
+          RUN_DATE="$(date +%Y-%m-%d)"; echo "RUN_DATE=$RUN_DATE" >> "$GITHUB_ENV"
+          mkdir -p ci-out
+          { echo "Command: npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword=\"\$ADMIN_PASSWORD\" --folder \"00 Setup\" --folder \"10 Smoke\" --folder \"99 Cleanup\""
+            echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C "$APP_DIR" rev-parse HEAD) · Host: http://localhost:3003/api · Collection sha256: $(sha256sum api/shady-meadows-api.postman_collection.json | cut -d' ' -f1) · Runner: GitHub Actions"
+          } > ci-out/smoke-cli.txt
+          npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
+            --env-var adminPassword="$ADMIN_PASSWORD" \
+            --folder "00 Setup" --folder "10 Smoke" --folder "99 Cleanup" \
+            -r cli,json --reporter-json-export "$RUNNER_TEMP/smoke.json" | tee -a ci-out/smoke-cli.txt || echo "newman exit: $? (failed checks are expected while known bugs are open)"
+
+      - name: Verdict table and baseline check
+        run: |
+          VERDICTS_JSON=ci-out/smoke-verdicts.json node api/scripts/verdicts.js "$RUNNER_TEMP/smoke.json" Smoke "$RUN_DATE" > ci-out/smoke.md
+          cat ci-out/smoke.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          node api/scripts/check-baseline.js ci-out/smoke-verdicts.json api/baseline/smoke.json | tee ci-out/baseline-check.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the run files for the credential (present or absent only)
+        if: always()
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          if [ -d ci-out ] && [ -n "${ADMIN_PASSWORD:-}" ] && grep -rqF -- "$ADMIN_PASSWORD" ci-out; then
+            echo "Credential: present in the run files. Not uploading them."; rm -rf ci-out; exit 1
+          fi
+          echo "Credential: absent from the run files."
+
+      - name: Upload the run files (never the Newman JSON)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-smoke-${{ github.run_number }}
+          path: ci-out/
+          if-no-files-found: ignore
+          retention-days: 30

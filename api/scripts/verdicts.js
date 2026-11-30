@@ -75,8 +75,8 @@ const out = [];
 out.push(`# API run${suite ? ` (${suite})` : ''}`);
 out.push('');
 let commit = 'commit not known';
-try { commit = execSync(`git -C ${os.homedir()}/Projects/restful-booker-platform rev-parse HEAD`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { /* not on the Mac with the app */ }
-out.push(`Report: \`${file}\` · Host: ${host} · Run date D: ${runDate || 'not given'} (local date on the Mac) · Started: ${new Date(run.timings.started).toISOString()} (UTC) · Duration: ${Math.round((run.timings.completed - run.timings.started) / 1000)} s`);
+try { commit = execSync(`git -C ${process.env.APP_DIR || os.homedir() + '/Projects/restful-booker-platform'} rev-parse HEAD`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { /* not on the Mac with the app */ }
+out.push(`Report: \`${file}\` · Host: ${host} · Run date D: ${runDate || 'not given'} (local date of the machine that ran Newman) · Started: ${new Date(run.timings.started).toISOString()} (UTC) · Duration: ${Math.round((run.timings.completed - run.timings.started) / 1000)} s`);
 out.push('');
 out.push(`Environment: local copy of restful-booker-platform at \`${commit}\` (read with git when this table was generated), started with \`run_locally.sh\` (development build). Results apply only to this copy.`);
 out.push('');
@@ -101,3 +101,11 @@ for (const r of support) {
   out.push(`| ${r.name} | ${r.failed.length ? 'Problem' : 'OK'} | ${r.failed.join('<br>').replace(/\|/g, '\\|') || '—'} |`);
 }
 console.log(out.join('\n'));
+// Machine-readable copy for the CI baseline check (api/scripts/check-baseline.js).
+if (process.env.VERDICTS_JSON) {
+  fs.writeFileSync(process.env.VERDICTS_JSON, JSON.stringify({
+    suite, runDate, host, commit,
+    cases: finalRows.map(r => ({ id: r.name.split(' ')[0], name: r.name, verdict: r.verdict, ticket: r.ticket || '', failed: r.failed })),
+    support: support.map(r => ({ name: r.name, ok: r.failed.length === 0, failed: r.failed })),
+  }, null, 2));
+}

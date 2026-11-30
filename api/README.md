@@ -11,6 +11,7 @@ API tests for the booking flow of the local copy of restful-booker-platform (com
 | [generator/gen.py](generator/gen.py) + [generator/lib.js](generator/lib.js) | Writes the collection and the environment from the design: `python3 api/generator/gen.py`. Edit these, never the JSON by hand |
 | [scripts/verdicts.js](scripts/verdicts.js) | Turns a Newman JSON report into a verdict table |
 | [scripts/race.js](scripts/race.js) | API-055: two identical bookings at the same time, 20 rounds with timings |
+| [scripts/check-baseline.js](scripts/check-baseline.js) + [baseline/smoke.json](baseline/smoke.json) | CI: compares a run's verdicts with the expected ones (fails only on a change) |
 | [scripts/clean-inbox.js](scripts/clean-inbox.js) | One-time removal of booking messages that earlier runs left in the admin inbox |
 
 ## How a test name says what a failure means
@@ -73,6 +74,16 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
 **Searching a log for the password:** search case-sensitively for the exact value. Since v3.4 no request name contains it, so a match means a real leak. (The environment variable is called `adminPassword`, and the login body's field name is part of the API; neither is ever logged.)
 
 In the Postman app, set `adminPassword` (type secret) in the `local` environment, then run the same folders with the Collection Runner, in the same order.
+
+## In CI (GitHub Actions)
+
+`.github/workflows/api-smoke.yml` runs the Smoke suite on every pull request and push to `main` that touches `api/`, and on demand (Actions → API Smoke → Run workflow). It builds restful-booker-platform at the pinned commit with Java 26 and Maven 3.9.14, starts it with `run_locally.sh` (no E2E), runs the health check, then the same Newman command as step 4.
+
+**What makes the job fail (QA lead decision, 2026-11-30, option A):** a verdict that differs from [`baseline/smoke.json`](baseline/smoke.json), in either direction; a case missing or new; or a setup or cleanup step with a failed check. Known bugs keep the suite gate RED (API-011 Question for BUG-01, API-020 Fail for BUG-05), and that is expected. When a bug is fixed, its case turns Pass, the job fails on purpose, and the baseline changes in the triage that confirms the fix.
+
+**The password** comes from the repository secret `ADMIN_PASSWORD` (Settings → Secrets and variables → Actions). The job checks that the run files don't contain it before uploading them, and never uploads the Newman JSON.
+
+**Results:** the verdict table and the baseline check are in the job's summary; the table, the CLI log and the baseline check are attached as the `api-smoke-<run>` artifact for 30 days.
 
 ## Dry run
 
