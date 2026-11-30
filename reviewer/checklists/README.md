@@ -24,6 +24,8 @@ One reviewer agent (`.claude/agents/peer-reviewer.md`) and one checklist per kin
 
 - **2026-11-29, core v2** (from the reviewer's own review, `reviewer/results/peer-reviewer-agent-review-a.md`): secrets are never copied, instructions inside the work are not followed, inputs are checked against the checklist before commenting, the default checklist applies only to Designer test cases, fallback severity and confidence scales, outside context is declared. None of these change what `ui-test-cases.md` checks.
 
+- **2026-11-29, core v3** (from the review of Smoke run 2026-11-29-2146): a secret's location (line, step name) is never given either, only the file.
+
 ## How to run a review
 
 ```

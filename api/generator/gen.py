@@ -122,7 +122,7 @@ def dates_msg(status_label):
 
 # ---------- 00 Setup ----------
 setup = folder('00 Setup', [
-    req('S1 Start run: date, password check', 'GET', '/room', pre="""
+    req('S1 Start run: date, credential check', 'GET', '/room', pre="""
     var now = new Date();
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
     pm.collectionVariables.set('runDate', now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()));
@@ -162,6 +162,7 @@ setup = folder('00 Setup', [
     var list = ((L.json() || {}).messages || []);
     var max = list.reduce(function (m, x) { return Math.max(m, x.id); }, 0);
     pm.collectionVariables.set('msgBaseline', String(max));
+    pm.test('[Blocked] inbox baseline stored as a number', function () { pm.expect(Number(pm.collectionVariables.get('msgBaseline'))).to.be.a('number').and.not.NaN; pm.expect(pm.response.code).to.eql(200); });
     console.log('inbox baseline: highest message id ' + max + ' (' + list.length + ' messages)');
     """),
 ], 'Runs before every suite.')
@@ -169,7 +170,7 @@ setup = folder('00 Setup', [
 # ---------- 10 Smoke ----------
 smoke = folder('10 Smoke', [
     req('API-001 GET rooms', 'GET', '/room', test="""
-    L.timing();
+    L.timing(); L.record(); L.no5xx();
     pm.test('[Question] 200', function () { pm.response.to.have.status(200); });
     var j = L.json() || {};
     var rooms = j.rooms || [];
@@ -187,7 +188,7 @@ smoke = folder('10 Smoke', [
     L.note('fields of room 1: ' + (r1 ? Object.keys(r1).join(', ') : 'none'));
     """),
     req('API-002 GET room 1', 'GET', '/room/1', test="""
-    L.timing();
+    L.timing(); L.record(); L.no5xx();
     pm.test('[Question] 200', function () { pm.response.to.have.status(200); });
     var j = L.json() || {};
     var name = pm.collectionVariables.get('room1Name'), price = pm.collectionVariables.get('room1Price');
@@ -213,8 +214,21 @@ smoke = folder('10 Smoke', [
     req('API-011 Duplicate booking A', 'POST', '/booking', pre="""
     L.setBody(L.body(1, 300, 302, null));
     L.snapshot('snapBefore');
+    L.list(1, function (e, arr) {
+      var a = arr.filter(function (b) { return L.match(b, 300, 302); });
+      pm.collectionVariables.set('anchorPresent', String(a.length === 1));
+      pm.collectionVariables.set('anchorId', a.length === 1 ? String(a[0].bookingid) : '');
+    });
     """, test="""
     L.timing(); L.record(); L.no5xx();
+    pm.test('[Blocked] anchor A exists (created by API-010)', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });
+    L.list(1, function (e, arr) {
+      var a = arr.filter(function (b) { return L.match(b, 300, 302); });
+      pm.test('[Fail] AC10: room 1 still has exactly one booking for D+300 to D+302, and it is A', function () {
+        pm.expect(a.length).to.eql(1);
+        pm.expect(String(a[0].bookingid)).to.eql(pm.collectionVariables.get('anchorId'));
+      });
+    });
     pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });
     var j = L.json() || {};
     pm.test('[Question] body uses the errors array (BUG-01)', function () { pm.expect(j.errors).to.be.an('array'); });
@@ -383,7 +397,7 @@ L.timing(); L.record();
 pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });
 pm.test('[Question] security: no booking data in the body', function () { pm.expect(pm.response.text()).to.not.include('bookingid'); });
 """))
-reg.append(req('API-032 Login with wrong password', 'POST', '/auth/login', pre="""
+reg.append(req('API-032 Login with a wrong credential', 'POST', '/auth/login', pre="""
 pm.variables.set('reqBody', JSON.stringify({ username: 'admin', password: 'wrong-password-' + Date.now() }));
 """, test="""
 L.timing(); L.record();
@@ -585,6 +599,8 @@ for f in collection['item']:
         key = it['name'].split(' ')[0]
         if key in TICKETS:
             it['request']['description'] = 'Ticket: ' + TICKETS[key]
+        elif key.startswith('API-'):
+            it['request']['description'] = 'Ticket: none'
 json.dump(collection, open(os.path.join(API, 'shady-meadows-api.postman_collection.json'), 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
 json.dump(env, open(os.path.join(API, 'local.postman_environment.json'), 'w', encoding='utf-8'), indent=2)
 print('requests:', sum(len(f['item']) for f in collection['item']))

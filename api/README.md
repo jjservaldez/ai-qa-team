@@ -27,6 +27,8 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
 
 ## Run it (Mac, from the repo root)
 
+**The QA lead runs Newman and `race.js`, in their own terminal.** Claude Code's permission system blocks an agent from running a command that carries the password (2026-11-29), and that is the right call. The API Tester agent does the checks before the run and writes the report afterwards from the `.md` and `-cli.txt` files (never the JSON).
+
 1. Start the app with `bash run_locally.sh` in `~/Projects/restful-booker-platform` and wait for APPLICATION READY.
 2. Type the admin password once. It is not shown, and it isn't saved anywhere:
    ```bash
@@ -38,24 +40,35 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
    PREFIX="$(date +%Y-%m-%d-%H%M)"; RUN_DATE="$(date +%Y-%m-%d)"
    ls runs/api/$PREFIX-* 2>/dev/null && echo "prefix already used: wait a minute and set it again"
    ```
-4. Run Smoke:
+4. Run Smoke. The first command writes the run header (command, run date, app commit, collection hash) at the top of the CLI log; the password variable is written as its name, never its value:
    ```bash
+   { echo "Command: npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword=\"\$ADMIN_PASSWORD\" --folder \"00 Setup\" --folder \"10 Smoke\" --folder \"99 Cleanup\""
+     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -c1-12)"
+   } > runs/api/$PREFIX-smoke-cli.txt
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "10 Smoke" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/$PREFIX-smoke.json | tee runs/api/$PREFIX-smoke-cli.txt; echo "newman exit: $?"
-   node api/scripts/verdicts.js runs/api/$PREFIX-smoke.json Smoke > runs/api/$PREFIX-smoke.md
+     -r cli,json --reporter-json-export runs/api/$PREFIX-smoke.json | tee -a runs/api/$PREFIX-smoke-cli.txt; echo "newman exit: $?"
+   node api/scripts/verdicts.js runs/api/$PREFIX-smoke.json Smoke "$RUN_DATE" > runs/api/$PREFIX-smoke.md
+   echo $PREFIX
    ```
 5. Run Regression (then the race, with the same run date):
    ```bash
+   { echo "Command: npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword=\"\$ADMIN_PASSWORD\" --folder \"00 Setup\" --folder \"20 Regression\" --folder \"30 Layer isolation\" --folder \"99 Cleanup\""
+     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -c1-12)"
+   } > runs/api/$PREFIX-regression-cli.txt
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "20 Regression" --folder "30 Layer isolation" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/$PREFIX-regression.json | tee runs/api/$PREFIX-regression-cli.txt; echo "newman exit: $?"
-   node api/scripts/verdicts.js runs/api/$PREFIX-regression.json Regression > runs/api/$PREFIX-regression.md
+     -r cli,json --reporter-json-export runs/api/$PREFIX-regression.json | tee -a runs/api/$PREFIX-regression-cli.txt; echo "newman exit: $?"
+   node api/scripts/verdicts.js runs/api/$PREFIX-regression.json Regression "$RUN_DATE" > runs/api/$PREFIX-regression.md
    node api/scripts/race.js 20 "$RUN_DATE" > runs/api/$PREFIX-race.md
+   echo $PREFIX
    ```
-   `noclobber` makes `>` stop if the file already exists. `tee` and Newman's JSON export don't follow it, which is why step 3 checks that the prefix is new. With `pipefail`, the exit line is Newman's code, not `tee`'s.
+   `noclobber` makes `>` stop if the file already exists. `tee -a` and Newman's JSON export don't follow it, which is why step 3 checks that the prefix is new. With `pipefail`, the exit line is Newman's code, not `tee`'s.
+6. Give the API Tester the prefix and the exit code. It writes `runs/api/<prefix>-notes.md`.
+
+**Searching a log for the password:** search case-sensitively for the exact value. Since v3.4 no request name contains it, so a match means a real leak. (The environment variable is called `adminPassword`, and the login body's field name is part of the API; neither is ever logged.)
 
 In the Postman app, set `adminPassword` (type secret) in the `local` environment, then run the same folders with the Collection Runner, in the same order.
 

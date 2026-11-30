@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Turns a Newman JSON report into a per-case verdict table (Markdown).
-// Usage: node api/scripts/verdicts.js <newman-report.json> [suite name]
+// Usage: node api/scripts/verdicts.js <newman-report.json> [suite name] [run date D, YYYY-MM-DD]
 // Verdict rule (api/test-cases.md): a failed [Blocked] check -> Blocked; else a failed [Fail] check -> Fail;
 // else a failed [Question] check -> Question; [Info] cases -> Info; otherwise Pass.
 // A case where no check besides [Status] ran is Blocked ("no checks ran").
@@ -11,6 +11,7 @@ const { execSync } = require('child_process');
 
 const file = process.argv[2];
 const suite = process.argv[3] || '';
+const runDate = process.argv[4] || '';
 if (!file) {
   console.error('Usage: node api/scripts/verdicts.js <newman-report.json> [suite name]');
   process.exit(1);
@@ -73,9 +74,9 @@ out.push(`# API run${suite ? ` (${suite})` : ''}`);
 out.push('');
 let commit = 'commit not known';
 try { commit = execSync(`git -C ${os.homedir()}/Projects/restful-booker-platform rev-parse HEAD`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { /* not on the Mac with the app */ }
-out.push(`Report: \`${file}\` · Started: ${new Date(run.timings.started).toISOString()} · Duration: ${Math.round((run.timings.completed - run.timings.started) / 1000)} s`);
+out.push(`Report: \`${file}\` · Run date D: ${runDate || 'not given'} (local date on the Mac) · Started: ${new Date(run.timings.started).toISOString()} (UTC) · Duration: ${Math.round((run.timings.completed - run.timings.started) / 1000)} s`);
 out.push('');
-out.push(`Environment: local copy of restful-booker-platform at \`${commit}\`, started with \`run_locally.sh\` (development build). Results apply only to this copy.`);
+out.push(`Environment: local copy of restful-booker-platform at \`${commit}\` (read with git when this table was generated), started with \`run_locally.sh\` (development build). Results apply only to this copy.`);
 out.push('');
 out.push(`| Pass | Fail | Question | Blocked | Info |`);
 out.push(`|---|---|---|---|---|`);

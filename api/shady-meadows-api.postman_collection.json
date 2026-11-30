@@ -11,7 +11,7 @@
       "description": "Runs before every suite.",
       "item": [
         {
-          "name": "S1 Start run: date, password check",
+          "name": "S1 Start run: date, credential check",
           "request": {
             "method": "GET",
             "header": [],
@@ -63,7 +63,7 @@
               }
             ],
             "url": "{{baseUrl}}/auth/login",
-            "description": "The BFF returns the token in the body ({\"token\": ...}); later requests send it as the token cookie.",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -178,6 +178,7 @@
                   "var list = ((L.json() || {}).messages || []);",
                   "var max = list.reduce(function (m, x) { return Math.max(m, x.id); }, 0);",
                   "pm.collectionVariables.set('msgBaseline', String(max));",
+                  "pm.test('[Blocked] inbox baseline stored as a number', function () { pm.expect(Number(pm.collectionVariables.get('msgBaseline'))).to.be.a('number').and.not.NaN; pm.expect(pm.response.code).to.eql(200); });",
                   "console.log('inbox baseline: highest message id ' + max + ' (' + list.length + ' messages)');"
                 ]
               }
@@ -196,7 +197,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/room",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -206,7 +207,7 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "L.timing();",
+                  "L.timing(); L.record(); L.no5xx();",
                   "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
                   "var j = L.json() || {};",
                   "var rooms = j.rooms || [];",
@@ -233,7 +234,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/room/1",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -243,7 +244,7 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "L.timing();",
+                  "L.timing(); L.record(); L.no5xx();",
                   "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
                   "var j = L.json() || {};",
                   "var name = pm.collectionVariables.get('room1Name'), price = pm.collectionVariables.get('room1Price');",
@@ -269,7 +270,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -366,7 +367,12 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "L.setBody(L.body(1, 300, 302, null));",
-                  "L.snapshot('snapBefore');"
+                  "L.snapshot('snapBefore');",
+                  "L.list(1, function (e, arr) {",
+                  "  var a = arr.filter(function (b) { return L.match(b, 300, 302); });",
+                  "  pm.collectionVariables.set('anchorPresent', String(a.length === 1));",
+                  "  pm.collectionVariables.set('anchorId', a.length === 1 ? String(a[0].bookingid) : '');",
+                  "});"
                 ]
               }
             },
@@ -378,6 +384,14 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Blocked] anchor A exists (created by API-010)', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });",
+                  "L.list(1, function (e, arr) {",
+                  "  var a = arr.filter(function (b) { return L.match(b, 300, 302); });",
+                  "  pm.test('[Fail] AC10: room 1 still has exactly one booking for D+300 to D+302, and it is A', function () {",
+                  "    pm.expect(a.length).to.eql(1);",
+                  "    pm.expect(String(a[0].bookingid)).to.eql(pm.collectionVariables.get('anchorId'));",
+                  "  });",
+                  "});",
                   "pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
                   "var j = L.json() || {};",
                   "pm.test('[Question] body uses the errors array (BUG-01)', function () { pm.expect(j.errors).to.be.an('array'); });",
@@ -588,7 +602,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -626,7 +640,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -779,7 +793,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -835,7 +849,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -891,7 +905,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -1660,7 +1674,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -1967,7 +1981,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2033,7 +2047,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2099,7 +2113,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2156,7 +2170,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2213,7 +2227,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2279,7 +2293,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2345,7 +2359,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2411,7 +2425,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2477,7 +2491,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2538,7 +2552,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/booking?roomid=1",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2557,7 +2571,7 @@
           ]
         },
         {
-          "name": "API-032 Login with wrong password",
+          "name": "API-032 Login with a wrong credential",
           "request": {
             "method": "POST",
             "header": [
@@ -2567,7 +2581,7 @@
               }
             ],
             "url": "{{baseUrl}}/auth/login",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2620,7 +2634,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking?roomid=1",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2649,7 +2663,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/booking/{{anchorId}}",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2678,7 +2692,7 @@
               }
             ],
             "url": "{{baseUrl}}/booking/{{anchorId}}",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2725,7 +2739,7 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/booking/{{anchorId}}",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2856,7 +2870,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/report/room/1",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2890,7 +2904,7 @@
             "method": "GET",
             "header": [],
             "url": "{{roomServiceUrl}}/room/999",
-            "description": ""
+            "description": "Ticket: none"
           },
           "event": [
             {
@@ -2919,7 +2933,7 @@
               }
             ],
             "url": "{{bookingServiceUrl}}/booking/",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -2968,7 +2982,7 @@
               }
             ],
             "url": "{{bookingServiceUrl}}/booking/",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -3018,7 +3032,7 @@
               }
             ],
             "url": "{{bookingServiceUrl}}/booking/",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -3068,7 +3082,7 @@
               }
             ],
             "url": "{{bookingServiceUrl}}/booking/",
-            "description": "",
+            "description": "Ticket: none",
             "body": {
               "mode": "raw",
               "raw": "{{reqBody}}",
@@ -3188,7 +3202,7 @@
   "variable": [
     {
       "key": "lib",
-      "value": "var L = {\n  d: function (n) {\n    var b = new Date(pm.collectionVariables.get('runDate') + 'T00:00:00Z');\n    b.setUTCDate(b.getUTCDate() + n);\n    return b.toISOString().slice(0, 10);\n  },\n  body: function (room, ci, co, over) {\n    var b = { roomid: room, firstname: 'Maria', lastname: 'Gonzalez', depositpaid: false,\n      email: 'maria.gonzalez@example.com', phone: '01234567890',\n      bookingdates: { checkin: L.d(ci), checkout: L.d(co) } };\n    if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }\n    return b;\n  },\n  setBody: function (obj) { pm.variables.set('reqBody', JSON.stringify(obj)); },\n  url: function (p) { return pm.environment.get('baseUrl') + p; },\n  auth: function () { return 'token=' + pm.collectionVariables.get('token'); },\n  list: function (room, cb) {\n    pm.sendRequest({ url: L.url('/booking?roomid=' + room), method: 'GET', header: { Cookie: L.auth() } }, function (err, res) {\n      var arr = [];\n      try { arr = res.json().bookings || []; } catch (e) { arr = []; }\n      cb(err, arr, res);\n    });\n  },\n  match: function (b, ci, co) { var bd = b.bookingdates || {}; return bd.checkin === L.d(ci) && bd.checkout === L.d(co); },\n  inWindow: function (b, from, to) {\n    var bd = b.bookingdates || {}, lo = L.d(from), hi = L.d(to);\n    return (bd.checkin >= lo && bd.checkin <= hi) || (bd.checkout >= lo && bd.checkout <= hi);\n  },\n  del: function (id, cb) {\n    pm.sendRequest({ url: L.url('/booking/' + id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e, r) { if (cb) { cb(e, r); } });\n  },\n  count: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) { cb(arr.filter(function (b) { return L.match(b, ci, co); }).length, arr); });\n  },\n  purge: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) {\n      var t = arr.filter(function (b) { return L.match(b, ci, co); });\n      if (!t.length) { if (cb) { cb(0); } return; }\n      var k = 0;\n      t.forEach(function (b) { L.del(b.bookingid, function () { k += 1; if (k === t.length && cb) { cb(t.length); } }); });\n    });\n  },\n  cleanup: function (rooms, cb) {\n    var pending = rooms.length, removed = 0;\n    if (!pending) { cb(0); return; }\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        var t = arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); });\n        var n = t.length;\n        if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }\n        t.forEach(function (b) {\n          L.del(b.bookingid, function () { removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } } });\n        });\n      });\n    });\n  },\n  rooms: function () { var r = JSON.parse(pm.collectionVariables.get('roomIds') || '[1,2,3]'); [0, 999].forEach(function (x) { if (r.indexOf(x) < 0) { r.push(x); } }); return r; },\n  // Snapshot of every booking id in every room (plus 0 and 999), for \"nothing stored\" checks that don't depend on dates.\n  snapshot: function (key, cb) {\n    var rooms = L.rooms(), pending = rooms.length, all = [];\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });\n        pending -= 1;\n        if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }\n      });\n    });\n  },\n  // New bookings since the pre-request snapshot.\n  created: function (cb) {\n    var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');\n    L.snapshot(null, function (all) { cb(all.filter(function (x) { return before.indexOf(x.id) < 0; })); });\n  },\n  known: function (id, room) {\n    var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');\n    if (!k.some(function (x) { return x.id === id; })) { k.push({ id: id, room: room }); }\n    pm.collectionVariables.set('knownIds', JSON.stringify(k));\n  },\n  note: function (msg) {\n    var n = JSON.parse(pm.collectionVariables.get('notes') || '[]');\n    n.push(pm.info.requestName + ': ' + msg);\n    pm.collectionVariables.set('notes', JSON.stringify(n));\n    console.log('NOTE ' + pm.info.requestName + ': ' + msg);\n  },\n  timing: function () { if (pm.response.responseTime > 2000) { L.note('response time ' + pm.response.responseTime + ' ms (over 2 s; reported, not a verdict)'); } },\n  json: function () { try { return pm.response.json(); } catch (e) { return null; } },\n  no5xx: function () { pm.test('[Fail] no 5xx for client input', function () { pm.expect(pm.response.code).to.be.below(500); }); },\n  errorsText: function () {\n    var j = L.json();\n    if (!j) { return ''; }\n    if (Array.isArray(j.errors)) { return j.errors.join(' | '); }\n    if (j.error) { return String(j.error); }\n    return JSON.stringify(j);\n  },\n  record: function () {\n    var sent = '';\n    if (['POST', 'PUT'].indexOf(pm.request.method) >= 0) {\n      sent = pm.variables.get('reqBody') || '';\n      if (/password/i.test(sent)) { sent = '[not logged]'; }\n      if (sent.length > 400) { sent = sent.slice(0, 400) + '...(' + sent.length + ' chars)'; }\n    }\n    var authSent = pm.request.headers.has('Cookie') || pm.request.headers.has('Authorization');\n    L.note((sent ? 'sent ' + sent + ' · ' : '') + 'auth header ' + (authSent ? 'present' : 'absent') + ' · status ' + pm.response.code + ', body ' + pm.response.text().slice(0, 1000));\n  },\n  messages: function (cb) {\n    pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, r) {\n      var list = []; try { list = r.json().messages || []; } catch (x) { list = []; }\n      cb(list);\n    });\n  },\n  // Booking messages created since Setup recorded the highest message id (S4).\n  newBookingMessages: function (cb) {\n    var base = Number(pm.collectionVariables.get('msgBaseline') || '0');\n    L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });\n  },\n  cleanMessages: function (cb) {\n    L.newBookingMessages(function (list) {\n      if (!list.length) { cb(0); return; }\n      var k = 0;\n      list.forEach(function (m) {\n        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function () { k += 1; if (k === list.length) { cb(list.length); } });\n      });\n    });\n  },\n  errorsList: function () { var j = L.json(); return (j && Array.isArray(j.errors)) ? j.errors : null; }\n};\n"
+      "value": "var L = {\n  d: function (n) {\n    var b = new Date(pm.collectionVariables.get('runDate') + 'T00:00:00Z');\n    b.setUTCDate(b.getUTCDate() + n);\n    return b.toISOString().slice(0, 10);\n  },\n  body: function (room, ci, co, over) {\n    var b = { roomid: room, firstname: 'Maria', lastname: 'Gonzalez', depositpaid: false,\n      email: 'maria.gonzalez@example.com', phone: '01234567890',\n      bookingdates: { checkin: L.d(ci), checkout: L.d(co) } };\n    if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }\n    return b;\n  },\n  setBody: function (obj) { pm.variables.set('reqBody', JSON.stringify(obj)); },\n  url: function (p) { return pm.environment.get('baseUrl') + p; },\n  auth: function () { return 'token=' + pm.collectionVariables.get('token'); },\n  list: function (room, cb) {\n    pm.sendRequest({ url: L.url('/booking?roomid=' + room), method: 'GET', header: { Cookie: L.auth() } }, function (err, res) {\n      var arr = [];\n      try { arr = res.json().bookings || []; } catch (e) { arr = []; }\n      cb(err, arr, res);\n    });\n  },\n  match: function (b, ci, co) { var bd = b.bookingdates || {}; return bd.checkin === L.d(ci) && bd.checkout === L.d(co); },\n  inWindow: function (b, from, to) {\n    var bd = b.bookingdates || {}, lo = L.d(from), hi = L.d(to);\n    return (bd.checkin >= lo && bd.checkin <= hi) || (bd.checkout >= lo && bd.checkout <= hi);\n  },\n  del: function (id, cb) {\n    pm.sendRequest({ url: L.url('/booking/' + id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e, r) { if (cb) { cb(e, r); } });\n  },\n  count: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) { cb(arr.filter(function (b) { return L.match(b, ci, co); }).length, arr); });\n  },\n  purge: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) {\n      var t = arr.filter(function (b) { return L.match(b, ci, co); });\n      if (!t.length) { if (cb) { cb(0); } return; }\n      var k = 0;\n      t.forEach(function (b) { L.del(b.bookingid, function () { k += 1; if (k === t.length && cb) { cb(t.length); } }); });\n    });\n  },\n  cleanup: function (rooms, cb) {\n    var pending = rooms.length, removed = 0;\n    if (!pending) { cb(0); return; }\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        var t = arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); });\n        var n = t.length;\n        if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }\n        t.forEach(function (b) {\n          L.del(b.bookingid, function (e2, r2) {\n            pm.test('[Blocked] cleanup: DELETE booking ' + b.bookingid + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n            removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } }\n          });\n        });\n      });\n    });\n  },\n  rooms: function () { var r = JSON.parse(pm.collectionVariables.get('roomIds') || '[1,2,3]'); [0, 999].forEach(function (x) { if (r.indexOf(x) < 0) { r.push(x); } }); return r; },\n  // Snapshot of every booking id in every room (plus 0 and 999), for \"nothing stored\" checks that don't depend on dates.\n  snapshot: function (key, cb) {\n    var rooms = L.rooms(), pending = rooms.length, all = [];\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });\n        pending -= 1;\n        if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }\n      });\n    });\n  },\n  // New bookings since the pre-request snapshot.\n  created: function (cb) {\n    var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');\n    L.snapshot(null, function (all) { cb(all.filter(function (x) { return before.indexOf(x.id) < 0; })); });\n  },\n  known: function (id, room) {\n    var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');\n    if (!k.some(function (x) { return x.id === id; })) { k.push({ id: id, room: room }); }\n    pm.collectionVariables.set('knownIds', JSON.stringify(k));\n  },\n  note: function (msg) {\n    var n = JSON.parse(pm.collectionVariables.get('notes') || '[]');\n    n.push(pm.info.requestName + ': ' + msg);\n    pm.collectionVariables.set('notes', JSON.stringify(n));\n    console.log('NOTE ' + pm.info.requestName + ': ' + msg);\n  },\n  timing: function () { if (pm.response.responseTime > 2000) { L.note('response time ' + pm.response.responseTime + ' ms (over 2 s; reported, not a verdict)'); } },\n  json: function () { try { return pm.response.json(); } catch (e) { return null; } },\n  no5xx: function () { pm.test('[Fail] no 5xx for client input', function () { pm.expect(pm.response.code).to.be.below(500); }); },\n  errorsText: function () {\n    var j = L.json();\n    if (!j) { return ''; }\n    if (Array.isArray(j.errors)) { return j.errors.join(' | '); }\n    if (j.error) { return String(j.error); }\n    return JSON.stringify(j);\n  },\n  record: function () {\n    var sent = '';\n    if (['POST', 'PUT'].indexOf(pm.request.method) >= 0) {\n      sent = pm.variables.get('reqBody') || '';\n      if (/password/i.test(sent)) { sent = '[not logged]'; }\n      if (sent.length > 400) { sent = sent.slice(0, 400) + '...(' + sent.length + ' chars)'; }\n    }\n    var authSent = pm.request.headers.has('Cookie') || pm.request.headers.has('Authorization');\n    L.note((sent ? 'sent ' + sent + ' · ' : '') + 'auth header ' + (authSent ? 'present' : 'absent') + ' · status ' + pm.response.code + ', body ' + pm.response.text().slice(0, 1000));\n  },\n  messages: function (cb) {\n    pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, r) {\n      var list = []; try { list = r.json().messages || []; } catch (x) { list = []; }\n      cb(list);\n    });\n  },\n  // Booking messages created since Setup recorded the highest message id (S4).\n  newBookingMessages: function (cb) {\n    var base = Number(pm.collectionVariables.get('msgBaseline') || '0');\n    L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });\n  },\n  cleanMessages: function (cb) {\n    L.newBookingMessages(function (list) {\n      if (!list.length) { cb(0); return; }\n      var k = 0;\n      list.forEach(function (m) {\n        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e2, r2) {\n          pm.test('[Blocked] cleanup: DELETE message ' + m.id + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n          k += 1; if (k === list.length) { cb(list.length); }\n        });\n      });\n    });\n  },\n  errorsList: function () { var j = L.json(); return (j && Array.isArray(j.errors)) ? j.errors : null; }\n};\n"
     },
     {
       "key": "runDate",
