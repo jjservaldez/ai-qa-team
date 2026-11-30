@@ -1,0 +1,11 @@
+{
+  "suite": "Smoke",
+  "decided": "QA lead, 2026-11-30: CI fails only when a verdict differs from this baseline (option A). The baseline changes only through triage.",
+  "cases": {
+    "API-001": { "verdict": "Pass" },
+    "API-002": { "verdict": "Pass" },
+    "API-010": { "verdict": "Pass" },
+    "API-011": { "verdict": "Question", "because": "BUG-01: the 409 body is not the errors array" },
+    "API-020": { "verdict": "Fail", "because": "BUG-05: the size message doesn't name the field" }
+  }
+}
