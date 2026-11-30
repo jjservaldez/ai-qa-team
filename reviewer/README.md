@@ -1,6 +1,6 @@
 # Peer Reviewer agent
 
-A second AI agent that reviews the test cases produced by the generator, before a human does. It runs as a Claude Code subagent (`.claude/agents/peer-reviewer.md`), in its own context, with **read-only access** (the `Read` tool only).
+A second AI agent that reviews the team's work (test cases, UI and API runs, API designs, agent definitions) before the QA lead does. It runs as a Claude Code subagent (`.claude/agents/peer-reviewer.md`), in its own context, with **read-only access** (the `Read` tool only).
 
 The reviewer comments; it doesn't fix or decide. The QA lead accepts or rejects each comment.
 
@@ -12,7 +12,7 @@ A single model reviewing its own output shares its own blind spots. In the v1 ev
 
 ## Inputs
 
-The reviewer only reads the files it is given:
+The reviewer only reads the files it is given. Which files go with each kind of work is in each checklist ([checklists/README.md](checklists/README.md)). For Designer test cases:
 
 | File | Content |
 |---|---|
@@ -22,7 +22,7 @@ The reviewer only reads the files it is given:
 
 All versions are reviewed against the **same** ACs and UI map, so the results are comparable across versions.
 
-**Independence:** the human reviews (`evaluation/`), `lessons-learned.md`, `bugs/` and `exploration.md` are never passed to the reviewer. Run it in a fresh Claude Code session that is not attached to any project holding those notes.
+**Independence:** the human reviews (`evaluation/`), `lessons-learned.md`, `bugs/` and `exploration.md` are never passed to the reviewer. Run it in a fresh Claude Code session that is not attached to any project holding those notes. The reviewer can't stop context that the session injects; it says in its summary if any was present.
 
 ## How to run one review
 
