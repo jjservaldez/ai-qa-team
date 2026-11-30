@@ -9,7 +9,7 @@ A team of AI agents that design, review and run manual test cases and API tests,
 | Role | Status | What it does | Where |
 |---|---|---|---|
 | **Designer** | Live | Writes manual test cases from a user story, its acceptance criteria and a UI map | [prompts/](prompts/) (v1–v5, v6 draft) |
-| **Peer Reviewer** | Live | Independent second set of eyes. Read-only, clean context. Reviews generated suites *and* execution results | [.claude/agents/peer-reviewer.md](.claude/agents/peer-reviewer.md) · [reviewer/](reviewer/README.md) |
+| **Peer Reviewer** | Live | Independent second set of eyes. Read-only, clean context. Reviews suites, UI and API runs, and agent definitions, each against its own [checklist](reviewer/checklists/README.md) | [.claude/agents/peer-reviewer.md](.claude/agents/peer-reviewer.md) · [reviewer/](reviewer/README.md) |
 | **QA Lead** (human) | — | Approves prompts, triages every review comment, owns severity and verdict rules, talks to the PO | [lessons-learned.md](lessons-learned.md) |
 | **Executor** | Live | Runs the cases in a real browser through Playwright MCP and records evidence. Defined as a subagent with the rules learned from the manual run and its reviews | [.claude/agents/executor.md](.claude/agents/executor.md) · [.mcp.json](.mcp.json) |
 | **API Tester** | Live | Designs API cases from the ACs and from reading the app's code (with stated hypotheses), runs them with Postman and Newman, and calls each service directly to show which layer a defect lives in | [api/](api/README.md) |
@@ -164,7 +164,7 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 prompts/          Designer prompts v1–v6 and CHANGELOG
 api/              API tests: endpoint map, test design, Postman collection, Newman scripts
 runs/             raw generator output per version, UI execution results, and API runs (runs/api/)
-reviewer/         reviewer inputs, unedited reviews, cross-version comparison
+reviewer/         reviewer inputs, checklists per kind of work, unedited reviews, cross-version comparison
 evaluation/       rubric reviews and the v1–v3 analysis
 bugs/             bug reports with screenshot evidence
 test-suite/       final 52-case suite (Smoke / Regression / Full) with traceability

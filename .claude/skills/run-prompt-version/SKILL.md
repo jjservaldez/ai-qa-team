@@ -47,6 +47,7 @@ Use the `peer-reviewer` subagent once per run, giving it **only** these paths:
 - `runs/vN-runK.md`
 - `reviewer/inputs/story-and-acs.md`
 - `reviewer/inputs/ui-map.md`
+- `reviewer/checklists/ui-test-cases.md` (v1; compare only reviews made with the same checklist version)
 
 Save its output **unedited** as `reviewer/results/vN-runK-review-a.md`, with a short header saying who reviewed it, which inputs it read, the date, and "output below is unedited".
 
