@@ -79,7 +79,7 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 | 1 | D+384 to D+386 | API-041 (service, deleted at once) |
 | 2 | D+320 to D+321 | API-056 (inbox check) |
 | 3 | D+398 to D+399 | API-042 (service) |
-| any | D+341 to D+342 | API-053 (`roomid` 0 and `"abc"`) |
+| any | D+378 to D+379 | API-053 (`roomid` 0 and `"abc"`) |
 | 2 | D-10 to D-8 | API-019c (past dates) |
 | 3 | D+340 to D+376 | Validation and boundary cases, one window each (listed in the tables) |
 | any | D+380 to D+382 | API-005 and API-008 (searches only, nothing is booked) |
@@ -141,7 +141,7 @@ Each case uses the template with one field changed and has its own window. Every
 | API-050 | Regression | D+354–355 | firstname `"   "` (blank) | [AC4, AC8] Rejected; one message that names Firstname. | — |
 | API-051 | Regression | D+356–357 | firstname of 10,000 characters | [AC4] Rejected. A **5xx** is a Fail. | — |
 | API-052 | Regression | D+358–359 and D+360–361 | lastname `O'Brien`; firstname `José` | [assumption] 201 for both: valid names must be accepted. Both are deleted in 99 Cleanup. A rejection or a 5xx is a Fail. The stored names are compared character by character with what was sent. | — |
-| API-053 | Regression | D+341–342 | `roomid` 0, then `roomid` `"abc"` | [Conv] 400 for both. A **5xx** is a Fail. | — |
+| API-053 | Regression | D+378–379 | `roomid` 0, then `roomid` `"abc"` | [Conv] 400 for both. A **5xx** is a Fail. | — |
 
 **API-028 boundary values that must be accepted.** Each is its own sub-result: 201, the booking is stored, and it is deleted in 99 Cleanup.
 
@@ -186,7 +186,7 @@ These cases don't pass or fail. They record which layer produced a result.
 | ID | Pairs with | Request | How to read it |
 |---|---|---|---|
 | API-040 | API-003 | `GET {{roomServiceUrl}}/room/999` | If the service returns 404 and API-003 returned 500, the BFF turns the 404 into a 500. If the service itself returns 500, the defect is in the room service (the 2026-11-29 result). |
-| API-041 | API-011 | Two identical `POST {{bookingServiceUrl}}/booking/` for room 2, D+394 to D+396; record the second response; delete the booking. | Shows the service's own 409 body. If it's empty, the `{"error": ...}` that API-011 saw comes from the BFF. |
+| API-041 | API-011 | Two identical `POST {{bookingServiceUrl}}/booking/` for room 1, D+384 to D+386; record the second response; delete the booking. | Shows the service's own 409 body. If it's empty, the `{"error": ...}` that API-011 saw comes from the BFF. |
 | API-042 | API-020 | `POST {{bookingServiceUrl}}/booking/` with firstname `Al`, room 3, D+398 to D+399 | Records the service's `fieldErrors` in full: shows whether the message that doesn't name the field comes from the service itself. |
 | API-043 | API-017 | `POST {{bookingServiceUrl}}/booking/` without `bookingdates` | Records status, body and time. A fast 500 here and a slow one at the BFF would mean the BFF retries before giving up. |
 
@@ -253,3 +253,9 @@ These cases don't pass or fail. They record which layer produced a result.
 - Service calls and the race log the body sent; every case logs whether an auth header was sent.
 - The race uses the same run date as the collection, logs ids and which request got the 201, counts across every room and checks nothing is left.
 - Run reports get a Ticket column.
+
+**v3.3 (2026-11-29), API Tester agent review:**
+- API-053 moves to D+378–379, so it no longer shares a free night with API-020 and API-021.
+- API-041's row now matches the window map and the collection (room 1, D+384 to D+386).
+- The collection generator is in the repo: `python3 api/generator/gen.py` writes the collection and the environment.
+- `verdicts.js` reports a case as **Blocked** when no check besides `[Status]` ran.

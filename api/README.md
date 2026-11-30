@@ -8,6 +8,7 @@ API tests for the booking flow of the local copy of restful-booker-platform (com
 | [test-cases.md](test-cases.md) | The test design (v2, after peer review and triage) |
 | [shady-meadows-api.postman_collection.json](shady-meadows-api.postman_collection.json) | The Postman collection. Folders: 00 Setup, 10 Smoke, 20 Regression, 30 Layer isolation, 99 Cleanup |
 | [local.postman_environment.json](local.postman_environment.json) | The `local` environment. `adminPassword` is empty on purpose |
+| [generator/gen.py](generator/gen.py) + [generator/lib.js](generator/lib.js) | Writes the collection and the environment from the design: `python3 api/generator/gen.py`. Edit these, never the JSON by hand |
 | [scripts/verdicts.js](scripts/verdicts.js) | Turns a Newman JSON report into a verdict table |
 | [scripts/race.js](scripts/race.js) | API-055: two identical bookings at the same time, 20 rounds with timings |
 | [scripts/clean-inbox.js](scripts/clean-inbox.js) | One-time removal of booking messages that earlier runs left in the admin inbox |
@@ -31,23 +32,30 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
    ```bash
    read -s ADMIN_PASSWORD && export ADMIN_PASSWORD
    ```
-3. Run Smoke:
+3. Set the run prefix once. Every output gets it, so earlier runs are never overwritten:
+   ```bash
+   set -o pipefail -o noclobber
+   PREFIX="$(date +%Y-%m-%d-%H%M)"; RUN_DATE="$(date +%Y-%m-%d)"
+   ls runs/api/$PREFIX-* 2>/dev/null && echo "prefix already used: wait a minute and set it again"
+   ```
+4. Run Smoke:
    ```bash
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "10 Smoke" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/smoke.json | tee runs/api/smoke-cli.txt
-   node api/scripts/verdicts.js runs/api/smoke.json Smoke > runs/api/smoke.md
+     -r cli,json --reporter-json-export runs/api/$PREFIX-smoke.json | tee runs/api/$PREFIX-smoke-cli.txt; echo "newman exit: $?"
+   node api/scripts/verdicts.js runs/api/$PREFIX-smoke.json Smoke > runs/api/$PREFIX-smoke.md
    ```
-4. Run Regression:
+5. Run Regression (then the race, with the same run date):
    ```bash
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
      --folder "00 Setup" --folder "20 Regression" --folder "30 Layer isolation" --folder "99 Cleanup" \
-     -r cli,json --reporter-json-export runs/api/regression.json | tee runs/api/regression-cli.txt
-   node api/scripts/verdicts.js runs/api/regression.json Regression > runs/api/regression.md
-   node api/scripts/race.js > runs/api/race.md
+     -r cli,json --reporter-json-export runs/api/$PREFIX-regression.json | tee runs/api/$PREFIX-regression-cli.txt; echo "newman exit: $?"
+   node api/scripts/verdicts.js runs/api/$PREFIX-regression.json Regression > runs/api/$PREFIX-regression.md
+   node api/scripts/race.js 20 "$RUN_DATE" > runs/api/$PREFIX-race.md
    ```
+   `noclobber` makes `>` stop if the file already exists. `tee` and Newman's JSON export don't follow it, which is why step 3 checks that the prefix is new. With `pipefail`, the exit line is Newman's code, not `tee`'s.
 
 In the Postman app, set `adminPassword` (type secret) in the `local` environment, then run the same folders with the Collection Runner, in the same order.
 
