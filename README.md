@@ -148,7 +148,7 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 
 ## Lessons learned
 
-36 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
+37 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
 
 - **L-07:** reaching the scenario isn't the same as detecting the bug. The expected result decides.
 - **L-09:** polished AI output lowers the reviewer's guard.

@@ -151,6 +151,11 @@ Running log of lessons from building and evaluating the AI test-case agent. Each
 **Lesson:** "Unedited" has to mean byte for byte. Small formatting changes look harmless, but once retyping is allowed, nobody can tell which differences came from the agent and which from the copy. Copying from the source, not from what the session shows, is what makes the file trustworthy evidence.
 **Applied:** Review prompts now ask to save the output "byte for byte, including whitespace". The session copies it from the subagent's transcript and reports the size and any missing final newline.
 
+### L-37 · One reviewer pass finds about half
+**What happened:** On 2026-11-29 the reviewer was split into a shared core and checklists, and v5-run1 was reviewed again to check that nothing was lost. The two checklist passes gave 10 and 14 comments against 21 in the original review, and had only 6 findings in common. A control pass with the original text, the same day, gave 15 and found 11 of the original 21. Between them, the two checklist passes found 18 of the 21.
+**Lesson:** The drop came from the sample, not from the change. One pass of an LLM reviewer catches roughly half of what several passes find, and which half changes from run to run. Comparing single passes (one version against another, or before and after a prompt change) measures noise as much as quality.
+**Applied:** Two passes per deliverable when the result matters (a Designer version, a run that decides a gate), with the QA lead triaging the union. Any change to the reviewer is checked against a control pass made the same day. Differences under about 10 comments between single-pass reviews are read as noise. Details: `reviewer/results/checklist-trial-v5-run1.md`.
+
 ## Running the tests
 
 ### L-24 · Check that the environment is healthy before starting a run
