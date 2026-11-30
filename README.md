@@ -1,6 +1,6 @@
 # AI QA Team
 
-A team of AI agents that design, review and run manual test cases, led by a human QA lead. The case study tests a real booking flow end to end. Every prompt, run, review and verdict is in this repo, unedited.
+A team of AI agents that design, review and run manual test cases and API tests, led by a human QA lead. The case study tests a real booking flow end to end, through the UI and through its API. Every prompt, run, review and verdict is in this repo, unedited.
 
 **App under test:** Shady Meadows B&B booking flow ([restful-booker-platform](https://github.com/mwinteringham/restful-booker-platform)) · **QA lead:** Jose Serna, QA Engineer
 
@@ -12,11 +12,12 @@ A team of AI agents that design, review and run manual test cases, led by a huma
 | **Peer Reviewer** | Live | Independent second set of eyes. Read-only, clean context. Reviews generated suites *and* execution results | [.claude/agents/peer-reviewer.md](.claude/agents/peer-reviewer.md) · [reviewer/](reviewer/README.md) |
 | **QA Lead** (human) | — | Approves prompts, triages every review comment, owns severity and verdict rules, talks to the PO | [lessons-learned.md](lessons-learned.md) |
 | **Executor** | Live | Runs the cases in a real browser through Playwright MCP and records evidence. Defined as a subagent with the rules learned from the manual run and its reviews | [.claude/agents/executor.md](.claude/agents/executor.md) · [.mcp.json](.mcp.json) |
+| **API Tester** | Live | Designs API cases from the ACs and from reading the app's code (with stated hypotheses), runs them with Postman and Newman, and calls each service directly to show which layer a defect lives in | [api/](api/README.md) |
 | **Data Validator** | Built, not wired in | Checks booking data with SQL; its `--check` mode is verified by mutation | [shady-meadows-sql](https://github.com/jjservaldez/shady-meadows-sql) |
 | **Reporter** | Planned | Drafts bug reports from the Executor's evidence, then sends them back through the Reviewer | — |
 
 ```
-Designer → Peer Reviewer → QA Lead → Executor → Peer Reviewer (on results) → QA Lead → bug reports + PO decision log
+Designer → Peer Reviewer → QA Lead → Executor (UI) / API Tester → Peer Reviewer (on results) → QA Lead → bug reports + PO decision log
 ```
 
 ## Results
@@ -36,6 +37,7 @@ Two runs per version, each in a fresh chat. v1 is one run reviewed twice. Before
 |---|---|---|---|---|---|
 | Smoke | 8 | 3 min 44 s | 5 | 1 | 2 |
 | Smoke, Executor agent (2026-11-26) | 8 | 5 min 25 s | 5 | 1 | 2 |
+| Smoke, Executor agent, 11 cases (2026-11-26) | 11 | 5 min 26 s | 7 | 0 | 4 |
 | Regression | 16 | 4 min 29 s | 0 | 3 | 13 |
 | Full | 28 | 8 min 55 s | 19 | 5 | 4 |
 
@@ -50,13 +52,40 @@ Executor total session 7 min 20 s, including the health check, the data check an
 
 Runs: [Smoke](runs/execution-2026-11-25-smoke.md) · [Regression + Full](runs/execution-2026-11-25-regression-full.md) · [Executor Smoke (2026-11-26)](runs/execution-2026-11-26-smoke-executor.md) · Reviews: [reviewer/results/](reviewer/results/) · [Executor Smoke review](reviewer/results/execution-2026-11-26-smoke-executor-review-a.md)
 
+### Testing the API (2026-11-29)
+
+The same booking flow, tested at the layer the browser calls (`localhost:3003/api`), with Postman and Newman. Design, collection and scripts: [api/](api/README.md).
+
+| Run | Cases | Time | Pass | Fail | Question | Info |
+|---|---|---|---|---|---|---|
+| Smoke (v3.2) | 5 | 1 s | 3 | 1 | 1 | — |
+| Regression + layer isolation (v3.2) | 48 | 35 s | 24 | 12 | 7 | 5 |
+| Race: two identical bookings at once | 20 rounds | < 1 s | 20 | 0 | 0 | — |
+
+- **Hypotheses before running.** Reading the app's code gave 7 hypotheses. The runs confirmed 6 and **refuted 1**: the 500 for a missing room starts in the room service, not in the frontend's API layer.
+- **12 Fails, 4 root causes:**
+  - error messages that don't name the field (BUG-05, which starts in the booking service);
+  - a missing room returns 500 (CAND-14);
+  - a booking without dates returns 500 after 31 s, when the service fails in 7 ms (CAND-19);
+  - the API accepts a booking without email or phone (CAND-20).
+- **BUG-01 explained at the API.** The server does block double bookings: 20 of 20 race rounds stored one booking. The crash comes from the contract between layers: a 409 with an empty body becomes a JSON shape the booking form can't read.
+- **New findings the UI suite couldn't see:**
+  - availability offers rooms that are already partly booked (CAND-18);
+  - the API accepts a booking for a room that doesn't exist (CAND-21);
+  - the admin inbox list is readable without login (CAND-22, High);
+  - bookings don't keep email or phone (PO-9).
+- **Four review rounds by the Peer Reviewer.** Each one changed how the suite verifies, not only what it found: snapshots of every booking id for "nothing stored", cleanup by query, and no shared dates between cases.
+
+Runs and triage: [runs/api/](runs/api/) · [triage](runs/api/2026-11-29-triage.md) · Reviews: [design](reviewer/results/api-test-cases-review-a.md), [first run](reviewer/results/api-run-2026-11-29-review-a.md), [final run](reviewer/results/api-run-final-2026-11-29-review-a.md)
+
 ### Key findings
 
 1. **A second agent finds what the first one misses, but the human decides.** The reviewer's severity labels weren't stable between passes, so every comment goes through my triage (L-30).
 2. **Every prompt fix created a new failure mode.** For example, verdict rules written per case contradicted each other, so they moved to one suite-level rule (L-17, L-29).
 3. **More prompt rules stopped paying off after v4.** The next gain came from the environment: a local copy with stable data and network and console access (L-24).
 4. **A "Question" still gets a ticket.** If no AC covers a behavior, the verdict is Question. It is still reported, with "Needs PO decision", and the PO's answer becomes the evidence (L-33).
-5. **The highest-severity bug came from a person.** No prompt version found [BUG-06](bugs/BUG-06.md), where the displayed price drops but the original stay is booked.
+5. **Reading the code gives hypotheses, not findings.** The API suite stated 7 hypotheses before running; one was refuted. A code reading tells you where to look, and only the run can confirm it.
+6. **The highest-severity bug came from a person.** No prompt version found [BUG-06](bugs/BUG-06.md), where the displayed price drops but the original stay is booked.
 
 ## Bugs
 
@@ -70,7 +99,25 @@ Runs: [Smoke](runs/execution-2026-11-25-smoke.md) · [Regression + Full](runs/ex
 | [BUG-05](bugs/BUG-05.md) | Low | Error messages don't name the field | Reproduced against AC8 (clarified, PO confirmation pending) |
 | [BUG-07](bugs/BUG-07.md) | Low | "Amenities" link goes nowhere | Reproduced · **Needs PO decision** (outside this story) |
 
-New candidates from the local run: past dates are booked (CAND-08); the calendar shades the check-out day (CAND-10); spaces count toward name length (CAND-11); a room URL without dates spins forever (CAND-12); invalid dates show £NaN (CAND-13); a missing room returns 500 (CAND-14); double submit (CAND-15). Each report in [bugs/](bugs/README.md) keeps its October evidence and adds a local re-test section. See also [CANDIDATES.md](bugs/CANDIDATES.md) and the [PO decision log](bugs/PO-DECISIONS.md).
+New candidates from the local runs:
+- **UI:**
+  - past dates are booked (CAND-08);
+  - the calendar shades the check-out day (CAND-10);
+  - spaces count toward name length (CAND-11);
+  - a room URL without dates spins forever (CAND-12);
+  - invalid dates show £NaN (CAND-13);
+  - a missing room returns 500 (CAND-14);
+  - double submit (CAND-15);
+  - "1 nights" (CAND-16);
+  - Check Out is left before a new Check In (CAND-17).
+- **API:**
+  - partial overlaps are offered as available (CAND-18);
+  - no dates gives a slow 500 (CAND-19);
+  - email and phone aren't required by the API (CAND-20);
+  - a booking for a room that doesn't exist is accepted (CAND-21);
+  - the inbox list is readable without login (CAND-22).
+
+PO questions PO-1 to PO-9. Each report in [bugs/](bugs/README.md) keeps its October evidence and adds a local re-test section. See also [CANDIDATES.md](bugs/CANDIDATES.md) and the [PO decision log](bugs/PO-DECISIONS.md).
 
 ## Environment and how to run it
 
@@ -101,7 +148,7 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 
 ## Lessons learned
 
-33 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
+36 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
 
 - **L-07:** reaching the scenario isn't the same as detecting the bug. The expected result decides.
 - **L-09:** polished AI output lowers the reviewer's guard.
@@ -115,7 +162,8 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 .mcp.json         Playwright MCP (pinned version) for the executor
 .claude/skills/   env-health-check (pre-run check, with script) · run-prompt-version (the v1–v5 process)
 prompts/          Designer prompts v1–v6 and CHANGELOG
-runs/             raw generator output per version, and execution results
+api/              API tests: endpoint map, test design, Postman collection, Newman scripts
+runs/             raw generator output per version, UI execution results, and API runs (runs/api/)
 reviewer/         reviewer inputs, unedited reviews, cross-version comparison
 evaluation/       rubric reviews and the v1–v3 analysis
 bugs/             bug reports with screenshot evidence
@@ -130,11 +178,11 @@ lessons-learned.md
 - The Executor is still an agent session I run by hand. Its timings are agent speed, not a manual estimate, and some fields were set by script instead of typed. Each case records its method.
 - The reference bugs were found by the same person who reviewed the output.
 - The local build and the public demo can differ (BUG-03, CAND-10). Each finding records which environment it was seen in.
+- The API tests ran only on the local copy (development build). The cause of CAND-19's 31 s (likely retries in the frontend's API layer) is inferred, not yet shown from logs.
 - Smoke is a short gate. Its partial coverage is deliberate: AC5–AC7 and AC11 have more cases in Regression and Full, concurrency is in Regression (TC-033) and Full (TC-034), refresh and Back are in Full (TC-042, TC-044, TC-045), and no case yet covers 5xx responses.
 
 ## Next steps
 
-1. Run the 11-case Smoke with the Executor and the new evidence policy.
-2. **Reporter with Jira.** Bug drafts go through the Reviewer, and I approve them before any ticket is created.
-3. **API tests with Postman and Newman in CI.**
-4. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
+1. **Reporter with Jira.** Bug drafts go through the Reviewer, and I approve them before any ticket is created.
+2. **API tests in CI.** A GitHub Actions job that starts the app and runs the Newman Smoke on every push.
+3. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
