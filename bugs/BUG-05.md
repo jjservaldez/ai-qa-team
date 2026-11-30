@@ -57,3 +57,11 @@ Each message names the field and the rule, for example "Phone must be between 11
 | must be a well-formed email address | Yes ("email") |
 
 **AC8 was clarified by QA on 2026-11-25:** "an error message is shown for each invalid field, and each message identifies the field it refers to". This is waiting for PO confirmation (PO-6). The Fail verdicts rest on the clarified AC8.
+
+## API evidence (local copy, 2026-11-29)
+
+- **The message comes from the booking service itself, not from the UI.**
+  - Through the BFF, these all come back as `size must be between ...`, without the field name: firstname of 2 or 19 characters (API-020, API-021), lastname of 31 (API-022), phone of 10 (API-024), and a firstname of 10,000 characters.
+  - Calling the service directly with firstname `Al` gives the same default message (API-042).
+- **Messages that do name the field:** only the "not blank" ones ("Firstname should not be blank"). The email format message ("must be a well-formed email address") only says what kind of value it expects.
+- **One root cause, four Fails:** the service uses the framework's default size message. One fix in the service covers API-020, 021, 022 and 024 (and API-051).

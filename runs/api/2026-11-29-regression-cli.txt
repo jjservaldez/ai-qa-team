@@ -1,0 +1,869 @@
+jesusserna@Jesuss-MacBook-Pro ai-qa-team % npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword="$ADMIN_PASSWORD" --folder "00 Setup" --folder "20 Regression" --folder "30 Layer isolation" --folder "99 Cleanup" -r cli,json --reporter-json-export runs/api/regression.json
+(node:95078) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+Shady Meadows API
+
+❏ 00 Setup
+↳ S1 Start run: date, password check
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 111ms]
+  ✓  [Status] 200 · 111 ms
+  ✓  [Blocked] adminPassword is set
+  ✓  [Blocked] app reachable (200)
+  ┌
+  │ 'runDate = 2026-11-29; window D+290 = 2027-09-15 to D+400 = 2028-01-03'
+  └
+
+↳ API-031 Login
+  POST http://localhost:3003/api/auth/login [200 OK, 278B, 42ms]
+  ✓  [Status] 200 · 42 ms
+  ✓  [Blocked] login 200 with a token
+
+↳ S2 Rooms 1-3 exist
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 8ms]
+  ✓  [Status] 200 · 8 ms
+  ✓  [Blocked] rooms 1, 2 and 3 exist
+
+↳ S3 Cleanup by query (before)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 7ms]
+  ✓  [Status] 200 · 7 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 416B, 53ms]
+[200 OK, 265B, 55ms]
+[200 OK, 412B, 56ms]
+[200 OK, 418B, 57ms]
+  ┌
+  │ 'cleanup before the run removed 0 booking(s) in D+290..D+400'
+  └
+
+❏ 20 Regression
+↳ R00 Create anchor A (room 1, D+300-302)
+  POST http://localhost:3003/api/booking [201 Created, 407B, 47ms]
+  ✓  [Status] 201 · 47 ms
+  ┌
+  │ 'NOTE R00 Create anchor A (room 1, D+300-302): status 201, body {"bookingdate
+  │ s":{"checkin":"2027-09-25","checkout":"2027-09-27"},"bookingid":5,"depositpaid":fa
+  │ lse,"firstname":"Maria","lastname":"Gonzalez","roomid":1}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 565B, 28ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ R01 Anchor A is the only booking in room 1
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 7ms]
+  ✓  [Status] 200 · 7 ms
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 565B, 11ms]
+  ✓  [Blocked] only anchor A in room 1 for D+290..D+400
+
+↳ API-003 GET room 999
+  GET http://localhost:3003/api/room/999 [500 Internal Server Error, 305B, 49ms]
+  ✓  [Status] 500 · 49 ms
+  ┌
+  │ 'NOTE API-003 GET room 999: status 500, body {"timestamp":"2026-11-29T22:57:0
+  │ 1.205Z","status":500,"error":"Internal Server Error","path":"/room/999"}'
+  └
+  1. [Fail] no 5xx for client input
+  2. [Question] 404
+
+↳ API-005 Availability, free window
+  GET http://localhost:3003/api/room?checkin=2027-12-14&checkout=2027-12-16 [200 OK, 1.15kB, 96ms]
+  ✓  [Status] 200 · 96 ms
+  ✓  [Question] 200
+  ✓  [Question] every room listed
+
+↳ API-006 Availability, A fully inside
+  GET http://localhost:3003/api/room?checkin=2027-09-24&checkout=2027-09-28 [200 OK, 850B, 12ms]
+  ✓  [Status] 200 · 12 ms
+  ✓  [Fail] room 1 not listed (assumption based on AC10)
+  ✓  [Question] rooms 2 and 3 listed
+
+↳ API-007 Availability, partial overlap with A
+  GET http://localhost:3003/api/room?checkin=2027-09-26&checkout=2027-09-29 [200 OK, 1.15kB, 9ms]
+  ✓  [Status] 200 · 9 ms
+  3. [Fail] room 1 not listed (assumption based on AC10; H-2)
+
+↳ API-008 Availability, reversed range
+  GET http://localhost:3003/api/room?checkin=2027-12-16&checkout=2027-12-14 [200 OK, 1.15kB, 9ms]
+  ✓  [Status] 200 · 9 ms
+  ┌
+  │ 'NOTE API-008 Availability, reversed range: status 200, body {"rooms":[{"acce
+  │ ssible":true,"description":"Aenean porttitor mauris sit amet lacinia molestie. In 
+  │ posuere accumsan aliquet. Maecenas sit amet nisl massa. Interdum et malesuada fame
+  │ s ac ante.","features":["TV","WiFi","Safe"],"image":"/images/room1.jpg","roomName"
+  │ :"101","roomPrice":100,"roomid":1,"typ'
+  └
+  ✓  [Fail] no 5xx for client input
+  4. [Fail] AC11: a 4xx, or a 200 with no rooms listed
+
+↳ API-012 Partial overlap (room 1, D+301-303)
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 6ms]
+  ✓  [Status] 409 · 6 ms
+  ┌
+  │ 'NOTE API-012 Partial overlap (room 1, D+301-303): status 409, body {"error":
+  │ "Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 409
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 565B, 12ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-018 Encloses A (room 1, D+299-303)
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 6ms]
+  ✓  [Status] 409 · 6 ms
+  ┌
+  │ 'NOTE API-018 Encloses A (room 1, D+299-303): status 409, body {"error":"Fail
+  │ ed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 409
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 565B, 11ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-013 Back-to-back after A (D+302-304)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 565B, 13ms]
+  POST http://localhost:3003/api/booking [201 Created, 407B, 11ms]
+  ✓  [Status] 201 · 11 ms
+  ┌
+  │ 'NOTE API-013 Back-to-back after A (D+302-304): status 201, body {"bookingdat
+  │ es":{"checkin":"2027-09-27","checkout":"2027-09-29"},"bookingid":6,"depositpaid":f
+  │ alse,"firstname":"Maria","lastname":"Gonzalez","roomid":1}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Blocked] anchor A exists
+  ✓  [Question] 201, back-to-back allowed (assumption)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 13ms]
+  ✓  [Question] exactly one booking for these nights
+
+↳ API-014 Back-to-back before A (D+298-300)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 11ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 5ms]
+  ✓  [Status] 409 · 5 ms
+  ┌
+  │ 'NOTE API-014 Back-to-back before A (D+298-300): status 409, body {"error":"F
+  │ ailed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Blocked] anchor A exists
+  5. [Question] 201, back-to-back allowed (assumption; H-3)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 11ms]
+  ✓  [Question] exactly one booking for these nights
+
+↳ API-015 Reversed dates (room 2, D+311 to D+309)
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 5ms]
+  ✓  [Status] 409 · 5 ms
+  ┌
+  │ 'NOTE API-015 Reversed dates (room 2, D+311 to D+309): status 409, body {"err
+  │ or":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  6. [Question] status 400 (409 is logged against PO-7)
+  7. [Question] the message mentions Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 418B, 12ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-016 Same day, 0 nights (room 2, D+313)
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 6ms]
+  ✓  [Status] 409 · 6 ms
+  ┌
+  │ 'NOTE API-016 Same day, 0 nights (room 2, D+313): status 409, body {"error":"
+  │ Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  8. [Question] status 400 (409 is logged against PO-7)
+  9. [Question] the message mentions Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 418B, 11ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-017 No bookingdates (room 2)
+  POST http://localhost:3003/api/booking [500 Internal Server Error, 308B, 31.2s]
+  ✓  [Status] 500 · 31204 ms
+  ┌
+  │ 'NOTE API-017 No bookingdates (room 2): response time 31204 ms (over 2 s; rep
+  │ orted, not a verdict)'
+  │ 'NOTE API-017 No bookingdates (room 2): status 500, body {"errors":["Failed t
+  │ o create booking"]}'
+  └
+ 10. [Fail] no 5xx for client input
+ 11. [Question] status 400 (409 is logged against PO-7)
+ 12. [Question] the message mentions Check In or Check Out
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 418B, 56ms]
+  ✓  [Fail] no booking stored without dates
+
+↳ API-019a Invalid date 2026-13-45
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 14ms]
+  ✓  [Status] 400 · 14 ms
+  ┌
+  │ 'NOTE API-019a Invalid date 2026-13-45: status 400, body {"errors":["Failed t
+  │ o create booking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+
+↳ API-019b Invalid date abc
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 12ms]
+  ✓  [Status] 400 · 12 ms
+  ┌
+  │ 'NOTE API-019b Invalid date abc: status 400, body {"errors":["Failed to creat
+  │ e booking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+
+↳ API-019c Past dates (room 2, D-10 to D-8)
+  POST http://localhost:3003/api/booking [201 Created, 407B, 34ms]
+  ✓  [Status] 201 · 34 ms
+  ┌
+  │ 'NOTE API-019c Past dates (room 2, D-10 to D-8): status 201, body {"bookingda
+  │ tes":{"checkin":"2026-11-19","checkout":"2026-11-21"},"bookingid":7,"depositpaid":
+  │ false,"firstname":"Maria","lastname":"Gonzalez","roomid":2}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 13. [Question] rejected (no AC covers past dates; CAND-08)
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 571B, 14ms]
+ 14. [Question] no booking stored (past dates, CAND-08) for these nights
+  GET http://localhost:3003/api/booking?roomid=2 [200 OK, 571B, 12ms]
+  DELETE http://localhost:3003/api/booking/7 [202 Accepted, 129B, 13ms]
+  ┌
+  │ 'NOTE API-019c Past dates (room 2, D-10 to D-8): a defect created 1 booking(s
+  │ ); deleted right away'
+  └
+
+↳ API-021 Firstname 19 chars
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 9ms]
+  ✓  [Status] 400 · 9 ms
+  ┌
+  │ 'NOTE API-021 Firstname 19 chars: status 400, body {"errors":["size must be b
+  │ etween 3 and 18"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+ 15. [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 17ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-022 Lastname 31 chars
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 7ms]
+  ✓  [Status] 400 · 7 ms
+  ┌
+  │ 'NOTE API-022 Lastname 31 chars: status 400, body {"errors":["size must be be
+  │ tween 3 and 30"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+ 16. [Fail] AC8: the message names the field (lastname)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 20ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-023 Email test.com
+  POST http://localhost:3003/api/booking [400 Bad Request, 309B, 8ms]
+  ✓  [Status] 400 · 8 ms
+  ┌
+  │ 'NOTE API-023 Email test.com: status 400, body {"errors":["must be a well-for
+  │ med email address"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: the message names the field (email)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 18ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-024 Phone 10 chars
+  POST http://localhost:3003/api/booking [400 Bad Request, 304B, 7ms]
+  ✓  [Status] 400 · 7 ms
+  ┌
+  │ 'NOTE API-024 Phone 10 chars: status 400, body {"errors":["size must be betwe
+  │ en 11 and 21"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+ 17. [Fail] AC8: the message names the field (phone)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 17ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-050 Firstname blank
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 11ms]
+  ✓  [Status] 400 · 11 ms
+  ┌
+  │ 'NOTE API-050 Firstname blank: status 400, body {"errors":["Firstname should 
+  │ not be blank"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 19ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-025 No email and no phone
+  POST http://localhost:3003/api/booking [201 Created, 407B, 7ms]
+  ✓  [Status] 201 · 7 ms
+  ┌
+  │ 'NOTE API-025 No email and no phone: status 201, body {"bookingdates":{"check
+  │ in":"2027-11-14","checkout":"2027-11-15"},"bookingid":8,"depositpaid":false,"first
+  │ name":"Maria","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 18. [Fail] AC6/AC7: rejected (email and phone are required)
+ 19. [Fail] AC8: messages name Email and Phone
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 569B, 13ms]
+ 20. [Fail] no booking stored for these nights
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 569B, 11ms]
+  DELETE http://localhost:3003/api/booking/8 [202 Accepted, 129B, 8ms]
+  ┌
+  │ 'NOTE API-025 No email and no phone: a defect created 1 booking(s); deleted r
+  │ ight away'
+  └
+
+↳ API-026 Empty body
+  POST http://localhost:3003/api/booking [400 Bad Request, 371B, 8ms]
+  ✓  [Status] 400 · 8 ms
+  ┌
+  │ 'NOTE API-026 Empty body: status 400, body {"errors":["Firstname should not b
+  │ e blank","Lastname should not be blank","must be greater than or equal to 1"]}'
+  │ 9m
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400 (409 is logged as Question)
+ 21. [Fail] AC8: messages name Firstname, Lastname, Email and Phone
+
+↳ API-027 Room 999 does not exist
+  POST http://localhost:3003/api/booking [201 Created, 409B, 19ms]
+  ✓  [Status] 201 · 19 ms
+  ┌
+  │ 'NOTE API-027 Room 999 does not exist: status 201, body {"bookingdates":{"che
+  │ ckin":"2027-11-16","checkout":"2027-11-17"},"bookingid":9,"depositpaid":false,"fir
+  │ stname":"Maria","lastname":"Gonzalez","roomid":999}'
+  └
+  ✓  [Fail] no 5xx for client input
+ 22. [Question] rejected with a 4xx (assumption; H-6)
+  GET http://localhost:3003/api/booking?roomid=999 [200 OK, 419B, 13ms]
+ 23. [Question] no booking stored for room 999 for these nights
+  GET http://localhost:3003/api/booking?roomid=999 [200 OK, 419B, 11ms]
+  DELETE http://localhost:3003/api/booking/9 [202 Accepted, 129B, 8ms]
+  ┌
+  │ 'NOTE API-027 Room 999 does not exist: a defect created 1 booking(s); deleted
+  │  right away'
+  └
+
+↳ API-051 Firstname 10,000 chars
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 8ms]
+  ✓  [Status] 400 · 8 ms
+  ┌
+  │ 'NOTE API-051 Firstname 10,000 chars: status 400, body {"errors":["size must 
+  │ be between 3 and 18"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] AC4: rejected with a 4xx
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 416B, 17ms]
+  ✓  [Fail] no booking stored for these nights
+
+↳ API-052a Lastname O'Brien
+  POST http://localhost:3003/api/booking [201 Created, 407B, 12ms]
+  ✓  [Status] 201 · 12 ms
+  ┌
+  │ `NOTE API-052a Lastname O'Brien: status 201, body {"bookingdates":{"checkin":
+  │ "2027-11-22","checkout":"2027-11-23"},"bookingid":10,"depositpaid":false,"firstnam
+  │ e":"Maria","lastname":"O'Brien","roomid":3}`
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=3 [200 OK, 569B, 11ms]
+  ✓  [Fail] stored lastname is exactly as sent
+[200 OK, 569B, 13ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-052b Firstname José
+  POST http://localhost:3003/api/booking [201 Created, 408B, 14ms]
+  ✓  [Status] 201 · 14 ms
+  ┌
+  │ 'NOTE API-052b Firstname José: status 201, body {"bookingdates":{"checkin":"2
+  │ 027-11-24","checkout":"2027-11-25"},"bookingid":11,"depositpaid":false,"firstname"
+  │ :"José","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=3 [200 OK, 723B, 13ms]
+  ✓  [Fail] stored firstname is exactly as sent
+[200 OK, 723B, 15ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-053a roomid 0
+  POST http://localhost:3003/api/booking [400 Bad Request, 308B, 5ms]
+  ✓  [Status] 400 · 5 ms
+  ┌
+  │ 'NOTE API-053a roomid 0: status 400, body {"errors":["must be greater than or
+  │  equal to 1"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+
+↳ API-053b roomid "abc"
+  POST http://localhost:3003/api/booking [400 Bad Request, 298B, 15ms]
+  ✓  [Status] 400 · 15 ms
+  ┌
+  │ 'NOTE API-053b roomid "abc": status 400, body {"errors":["Failed to create bo
+  │ oking"]}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 400
+
+↳ API-028a firstname 3
+  POST http://localhost:3003/api/booking [201 Created, 406B, 15ms]
+  ✓  [Status] 201 · 15 ms
+  ┌
+  │ 'NOTE API-028a firstname 3: status 201, body {"bookingdates":{"checkin":"2027
+  │ -11-26","checkout":"2027-11-27"},"bookingid":12,"depositpaid":false,"firstname":"A
+  │ na","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 875B, 14ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-028b firstname 18
+  POST http://localhost:3003/api/booking [201 Created, 421B, 11ms]
+  ✓  [Status] 201 · 11 ms
+  ┌
+  │ 'NOTE API-028b firstname 18: status 201, body {"bookingdates":{"checkin":"202
+  │ 7-11-29","checkout":"2027-11-30"},"bookingid":13,"depositpaid":false,"firstname":"
+  │ Abcdefghijklmnopqr","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 1.04kB, 10ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-028c lastname 3
+  POST http://localhost:3003/api/booking [201 Created, 403B, 12ms]
+  ✓  [Status] 201 · 12 ms
+  ┌
+  │ 'NOTE API-028c lastname 3: status 201, body {"bookingdates":{"checkin":"2027-
+  │ 12-02","checkout":"2027-12-03"},"bookingid":14,"depositpaid":false,"firstname":"Ma
+  │ ria","lastname":"Lee","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 1.19kB, 11ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-028d lastname 30
+  POST http://localhost:3003/api/booking [201 Created, 430B, 12ms]
+  ✓  [Status] 201 · 12 ms
+  ┌
+  │ 'NOTE API-028d lastname 30: status 201, body {"bookingdates":{"checkin":"2027
+  │ -12-05","checkout":"2027-12-06"},"bookingid":15,"depositpaid":false,"firstname":"M
+  │ aria","lastname":"Abcdefghijklmnopqrstuvwxyzabcd","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 1.37kB, 10ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-028e phone 21
+  POST http://localhost:3003/api/booking [201 Created, 408B, 11ms]
+  ✓  [Status] 201 · 11 ms
+  ┌
+  │ 'NOTE API-028e phone 21: status 201, body {"bookingdates":{"checkin":"2027-12
+  │ -08","checkout":"2027-12-09"},"bookingid":16,"depositpaid":false,"firstname":"Mari
+  │ a","lastname":"Gonzalez","roomid":3}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (201)
+  GET http://localhost:3003/api/booking?roomid=3 [200 OK, 1.52kB, 12ms]
+  ✓  [Fail] exactly one booking stored for these nights
+
+↳ API-030 Admin list without token
+  GET http://localhost:3003/api/booking?roomid=1 [401 Unauthorized, 295B, 4ms]
+  ✓  [Status] 401 · 4 ms
+  ┌
+  │ 'NOTE API-030 Admin list without token: status 401, body {"error":"Authentica
+  │ tion required"}'
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no booking data in the body
+
+↳ API-032 Login with wrong password
+  POST http://localhost:3003/api/auth/login [401 Unauthorized, 291B, 7ms]
+  ✓  [Status] 401 · 7 ms
+  ┌
+  │ 'NOTE API-032 Login with wrong password: status 401, body {"error":"Invalid c
+  │ redentials"}'
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no token returned
+
+↳ API-033 Admin list with token (room 1)
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 11ms]
+  ✓  [Status] 200 · 11 ms
+  ✓  [Fail] 200
+  ✓  [Fail] AC1: A listed with the dates sent
+ 24. [Question] API-013 and API-014 bookings listed
+
+↳ API-054a GET booking A without token
+  GET http://localhost:3003/api/booking/5 [403 Forbidden, 130B, 16ms]
+  ✓  [Status] 403 · 16 ms
+  ┌
+  │ 'NOTE API-054a GET booking A without token: status 403, body '
+  └
+  ✓  [Question] 401 or 403
+  ✓  [Fail] no booking data in the body
+
+↳ API-054b PUT booking A without token
+  PUT http://localhost:3003/api/booking/5 [403 Forbidden, 130B, 8ms]
+  ✓  [Status] 403 · 8 ms
+  ┌
+  │ 'NOTE API-054b PUT booking A without token: status 403, body '
+  └
+  ✓  [Question] 401 or 403
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 11ms]
+  ✓  [Fail] A unchanged
+
+↳ API-035 DELETE booking A without token
+  DELETE http://localhost:3003/api/booking/5 [403 Forbidden, 130B, 6ms]
+  ✓  [Status] 403 · 6 ms
+  ┌
+  │ 'NOTE API-035 DELETE booking A without token: status 403, body '
+  └
+  ✓  [Question] 401 or 403
+  GET http://localhost:3003/api/booking?roomid=1 [200 OK, 718B, 10ms]
+  ✓  [Fail] A still listed
+
+↳ API-036 Report for room 1
+  GET http://localhost:3003/api/report/room/1 [200 OK, 415B, 171ms]
+  ✓  [Status] 200 · 171 ms
+  ✓  [Question] 200
+  ┌
+  │ 'NOTE API-036 Report for room 1: report fields: {"report":[{"end":"2026-02-05
+  │ ","start":"2026-02-01","title":"Unavailable"},{"end":"2027-09-27","start":"2027-09
+  │ -25","title":"Unavailable"},{"end":"2027-09-29","start":"2027-09-27","title":"Unav
+  │ ailable'
+  └
+  ✓  [Question] A's first night appears in the calendar data
+
+❏ 30 Layer isolation
+↳ API-040 Room service: GET room 999
+  GET http://localhost:3001/room/999 [500 Internal Server Error, 258B, 25ms]
+  ✓  [Status] 500 · 25 ms
+  ┌
+  │ 'NOTE API-040 Room service: GET room 999: Info: room service answered 500 wit
+  │ h body "{"timestamp":"2026-11-29T22:57:34.163Z","status":500,"error":"Internal Ser
+  │ ver Error","path":"/room/999"}"'
+  └
+  ✓  [Info] recorded
+
+↳ API-041a Booking service: first POST (room 2, D+394-396)
+  POST http://localhost:3000/booking/ [201 Created, 349B, 11ms]
+  ✓  [Status] 201 · 11 ms
+  ┌
+  │ 'NOTE API-041a Booking service: first POST (room 2, D+394-396): Info: first P
+  │ OST 201'
+  └
+  ✓  [Info] recorded
+
+↳ API-041b Booking service: duplicate POST
+  POST http://localhost:3000/booking/ [409 Conflict, 129B, 3ms]
+  ✓  [Status] 409 · 3 ms
+  ┌
+  │ 'NOTE API-041b Booking service: duplicate POST: Info: duplicate POST 409, bod
+  │ y "" (empty means the BFF invents its error body)'
+  └
+  ✓  [Info] recorded
+
+↳ API-042 Booking service: firstname Al (room 3, D+398-399)
+  POST http://localhost:3000/booking/ [400 Bad Request, 872B, 6ms]
+  ✓  [Status] 400 · 6 ms
+  ┌
+  │ 'NOTE API-042 Booking service: firstname Al (room 3, D+398-399): Info: servic
+  │ e validation 400, body "{"error":"BAD_REQUEST","errorCode":400,"errorMessage":"Val
+  │ idation failed for argument [0] in public org.springframework.http.ResponseEntity<
+  │ com.automationintesting.model.db.CreatedBooking> com.automationintesting.api.Booki
+  │ ngController.createBooking(com.automationintesting.model.db.Booking) throws ja"'
+  │ 39m
+  └
+  ✓  [Info] recorded
+
+❏ 99 Cleanup
+↳ C1 Cleanup by query (after)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 11ms]
+  ✓  [Status] 200 · 11 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 572B, 13ms]
+[200 OK, 718B, 15ms]
+  DELETE http://localhost:3003/api/booking/17   DELETE http://localhost:3003/api/booking/5   DELETE http://localhost:3003/api/booking/6 [200 OK, 265B, 17ms]
+[200 OK, 1.52kB, 18ms]
+  DELETE http://localhost:3003/api/booking/10   DELETE http://localhost:3003/api/booking/11   DELETE http://localhost:3003/api/booking/12   DELETE http://localhost:3003/api/booking/13   DELETE http://localhost:3003/api/booking/14   DELETE http://localhost:3003/api/booking/15   DELETE http://localhost:3003/api/booking/16 [202 Accepted, 129B, 12ms]
+[202 Accepted, 129B, 12ms]
+[202 Accepted, 129B, 17ms]
+[202 Accepted, 129B, 18ms]
+[202 Accepted, 129B, 21ms]
+[202 Accepted, 129B, 23ms]
+[202 Accepted, 129B, 19ms]
+[202 Accepted, 129B, 25ms]
+[202 Accepted, 129B, 26ms]
+[202 Accepted, 129B, 22ms]
+  ┌
+  │ 'cleanup after the run removed 10 booking(s)'
+  └
+
+↳ C2 Nothing left in the window
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 6ms]
+  ✓  [Status] 200 · 6 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 17ms]
+[200 OK, 412B, 19ms]
+[200 OK, 416B, 19ms]
+[200 OK, 265B, 19ms]
+  ✓  [Fail] no bookings left in D+290..D+400
+  ┌
+  │ `NOTES ["R00 Create anchor A (room 1, D+300-302): status 201, body {\\"bookin
+  │ gdates\\":{\\"checkin\\":\\"2027-09-25\\",\\"checkout\\":\\"2027-09-27\\"},\\"book
+  │ ingid\\":5,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"G
+  │ onzalez\\",\\"roomid\\":1}","API-003 GET room 999: status 500, body {\\"timestamp\
+  │ \":\\"2026-11-29T22:57:01.205Z\\",\\"status\\":500,\\"error\\":\\"Internal Server 
+  │ Error\\",\\"path\\":\\"/room/999\\"}","API-008 Availability, reversed range: statu
+  │ s 200, body {\\"rooms\\":[{\\"accessible\\":true,\\"description\\":\\"Aenean portt
+  │ itor mauris sit amet lacinia molestie. In posuere accumsan aliquet. Maecenas sit a
+  │ met nisl massa. Interdum et malesuada fames ac ante.\\",\\"features\\":[\\"TV\\",\
+  │ \"WiFi\\",\\"Safe\\"],\\"image\\":\\"/images/room1.jpg\\",\\"roomName\\":\\"101\\"
+  │ ,\\"roomPrice\\":100,\\"roomid\\":1,\\"typ","API-012 Partial overlap (room 1, D+30
+  │ 1-303): status 409, body {\\"error\\":\\"Failed to create booking\\"}","API-018 En
+  │ closes A (room 1, D+299-303): status 409, body {\\"error\\":\\"Failed to create bo
+  │ oking\\"}","API-013 Back-to-back after A (D+302-304): status 201, body {\\"booking
+  │ dates\\":{\\"checkin\\":\\"2027-09-27\\",\\"checkout\\":\\"2027-09-29\\"},\\"booki
+  │ ngid\\":6,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"Go
+  │ nzalez\\",\\"roomid\\":1}","API-014 Back-to-back before A (D+298-300): status 409,
+  │  body {\\"error\\":\\"Failed to create booking\\"}","API-015 Reversed dates (room 
+  │ 2, D+311 to D+309): status 409, body {\\"error\\":\\"Failed to create booking\\"}"
+  │ ,"API-016 Same day, 0 nights (room 2, D+313): status 409, body {\\"error\\":\\"Fai
+  │ led to create booking\\"}","API-017 No bookingdates (room 2): response time 31204 
+  │ ms (over 2 s; reported, not a verdict)","API-017 No bookingdates (room 2): status 
+  │ 500, body {\\"errors\\":[\\"Failed to create booking\\"]}","API-019a Invalid date 
+  │ 2026-13-45: status 400, body {\\"errors\\":[\\"Failed to create booking\\"]}","API
+  │ -019b Invalid date abc: status 400, body {\\"errors\\":[\\"Failed to create bookin
+  │ g\\"]}","API-019c Past dates (room 2, D-10 to D-8): status 201, body {\\"bookingda
+  │ tes\\":{\\"checkin\\":\\"2026-11-19\\",\\"checkout\\":\\"2026-11-21\\"},\\"booking
+  │ id\\":7,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"Gonz
+  │ alez\\",\\"roomid\\":2}","API-019c Past dates (room 2, D-10 to D-8): a defect crea
+  │ ted 1 booking(s); deleted right away","API-021 Firstname 19 chars: status 400, bod
+  │ y {\\"errors\\":[\\"size must be between 3 and 18\\"]}","API-022 Lastname 31 chars
+  │ : status 400, body {\\"errors\\":[\\"size must be between 3 and 30\\"]}","API-023 
+  │ Email test.com: status 400, body {\\"errors\\":[\\"must be a well-formed email add
+  │ ress\\"]}","API-024 Phone 10 chars: status 400, body {\\"errors\\":[\\"size must b
+  │ e between 11 and 21\\"]}","API-050 Firstname blank: status 400, body {\\"errors\\"
+  │ :[\\"Firstname should not be blank\\"]}","API-025 No email and no phone: status 20
+  │ 1, body {\\"bookingdates\\":{\\"checkin\\":\\"2027-11-14\\",\\"checkout\\":\\"2027
+  │ -11-15\\"},\\"bookingid\\":8,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\
+  │ \"lastname\\":\\"Gonzalez\\",\\"roomid\\":3}","API-025 No email and no phone: a de
+  │ fect created 1 booking(s); deleted right away","API-026 Empty body: status 400, bo
+  │ dy {\\"errors\\":[\\"Firstname should not be blank\\",\\"Lastname should not be bl
+  │ ank\\",\\"must be greater than or equal to 1\\"]}","API-027 Room 999 does not exis
+  │ t: status 201, body {\\"bookingdates\\":{\\"checkin\\":\\"2027-11-16\\",\\"checkou
+  │ t\\":\\"2027-11-17\\"},\\"bookingid\\":9,\\"depositpaid\\":false,\\"firstname\\":\
+  │ \"Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"roomid\\":999}","API-027 Room 999 does
+  │  not exist: a defect created 1 booking(s); deleted right away","API-051 Firstname 
+  │ 10,000 chars: status 400, body {\\"errors\\":[\\"size must be between 3 and 18\\"]
+  │ }","API-052a Lastname O'Brien: status 201, body {\\"bookingdates\\":{\\"checkin\\"
+  │ :\\"2027-11-22\\",\\"checkout\\":\\"2027-11-23\\"},\\"bookingid\\":10,\\"depositpa
+  │ id\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"O'Brien\\",\\"roomid\\":
+  │ 3}","API-052b Firstname José: status 201, body {\\"bookingdates\\":{\\"checkin\\":
+  │ \\"2027-11-24\\",\\"checkout\\":\\"2027-11-25\\"},\\"bookingid\\":11,\\"depositpai
+  │ d\\":false,\\"firstname\\":\\"José\\",\\"lastname\\":\\"Gonzalez\\",\\"roomid\\":3
+  │ }","API-053a roomid 0: status 400, body {\\"errors\\":[\\"must be greater than or 
+  │ equal to 1\\"]}","API-053b roomid \\"abc\\": status 400, body {\\"errors\\":[\\"Fa
+  │ iled to create booking\\"]}","API-028a firstname 3: status 201, body {\\"bookingda
+  │ tes\\":{\\"checkin\\":\\"2027-11-26\\",\\"checkout\\":\\"2027-11-27\\"},\\"booking
+  │ id\\":12,\\"depositpaid\\":false,\\"firstname\\":\\"Ana\\",\\"lastname\\":\\"Gonza
+  │ lez\\",\\"roomid\\":3}","API-028b firstname 18: status 201, body {\\"bookingdates\
+  │ \":{\\"checkin\\":\\"2027-11-29\\",\\"checkout\\":\\"2027-11-30\\"},\\"bookingid\\
+  │ ":13,\\"depositpaid\\":false,\\"firstname\\":\\"Abcdefghijklmnopqr\\",\\"lastname\
+  │ \":\\"Gonzalez\\",\\"roomid\\":3}","API-028c lastname 3: status 201, body {\\"book
+  │ ingdates\\":{\\"checkin\\":\\"2027-12-02\\",\\"checkout\\":\\"2027-12-03\\"},\\"bo
+  │ okingid\\":14,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\
+  │ \"Lee\\",\\"roomid\\":3}","API-028d lastname 30: status 201, body {\\"bookingdates
+  │ \\":{\\"checkin\\":\\"2027-12-05\\",\\"checkout\\":\\"2027-12-06\\"},\\"bookingid\
+  │ \":15,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"Abcdef
+  │ ghijklmnopqrstuvwxyzabcd\\",\\"roomid\\":3}","API-028e phone 21: status 201, body 
+  │ {\\"bookingdates\\":{\\"checkin\\":\\"2027-12-08\\",\\"checkout\\":\\"2027-12-09\\
+  │ "},\\"bookingid\\":16,\\"depositpaid\\":false,\\"firstname\\":\\"Maria\\",\\"lastn
+  │ ame\\":\\"Gonzalez\\",\\"roomid\\":3}","API-030 Admin list without token: status 4
+  │ 01, body {\\"error\\":\\"Authentication required\\"}","API-032 Login with wrong pa
+  │ ssword: status 401, body {\\"error\\":\\"Invalid credentials\\"}","API-054a GET bo
+  │ oking A without token: status 403, body ","API-054b PUT booking A without token: s
+  │ tatus 403, body ","API-035 DELETE booking A without token: status 403, body ","API
+  │ -036 Report for room 1: report fields: {\\"report\\":[{\\"end\\":\\"2026-02-05\\",
+  │ \\"start\\":\\"2026-02-01\\",\\"title\\":\\"Unavailable\\"},{\\"end\\":\\"2027-09-
+  │ 27\\",\\"start\\":\\"2027-09-25\\",\\"title\\":\\"Unavailable\\"},{\\"end\\":\\"20
+  │ 27-09-29\\",\\"start\\":\\"2027-09-27\\",\\"title\\":\\"Unavailable","API-040 Room
+  │  service: GET room 999: Info: room service answered 500 with body \\"{\\"timestamp
+  │ \\":\\"2026-11-29T22:57:34.163Z\\",\\"status\\":500,\\"error\\":\\"Internal Server
+  │  Error\\",\\"path\\":\\"/room/999\\"}\\"","API-041a Booking service: first POST (r
+  │ oom 2, D+394-396): Info: first POST 201","API-041b Booking service: duplicate POST
+  │ : Info: duplicate POST 409, body \\"\\" (empty means the BFF invents its error bod
+  │ y)","API-042 Booking service: firstname Al (room 3, D+398-399): Info: service vali
+  │ dation 400, body \\"{\\"error\\":\\"BAD_REQUEST\\",\\"errorCode\\":400,\\"errorMes
+  │ sage\\":\\"Validation failed for argument [0] in public org.springframework.http.R
+  │ esponseEntity<com.automationintesting.model.db.CreatedBooking> com.automationintes
+  │ ting.api.BookingController.createBooking(com.automationintesting.model.db.Booking)
+  │  throws ja\\""]`
+  └
+
+┌─────────────────────────┬───────────────────┬───────────────────┐
+│                         │          executed │            failed │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              iterations │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│                requests │               111 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│            test-scripts │               104 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│      prerequest-scripts │                40 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              assertions │               182 │                24 │
+├─────────────────────────┴───────────────────┴───────────────────┤
+│ total run duration: 33.6s                                       │
+├─────────────────────────────────────────────────────────────────┤
+│ total data received: 29.71kB (approx)                           │
+├─────────────────────────────────────────────────────────────────┤
+│ average response time: 299ms [min: 3ms, max: 31.2s, s.d.: 2.9s] │
+└─────────────────────────────────────────────────────────────────┘
+
+   #  failure         detail                                                       
+                                                                                   
+ 01.  AssertionError  [Fail] no 5xx for client input                               
+                      expected 500 to be below 500                                 
+                      at assertion:0 in test-script                                
+                      inside "20 Regression / API-003 GET room 999"                
+                                                                                   
+ 02.  AssertionError  [Question] 404                                               
+                      expected 500 to deeply equal 404                             
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-003 GET room 999"                
+                                                                                   
+ 03.  AssertionError  [Fail] room 1 not listed (assumption based on AC10; H-2)     
+                      expected [ 1, 2, 3 ] to not include 1                        
+                      at assertion:0 in test-script                                
+                      inside "20 Regression / API-007 Availability, partial        
+                      overlap with A"                                              
+                                                                                   
+ 04.  AssertionError  [Fail] AC11: a 4xx, or a 200 with no rooms listed            
+                      status 200, rooms 1,2,3: expected false to deeply equal true 
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-008 Availability, reversed       
+                      range"                                                       
+                                                                                   
+ 05.  AssertionError  [Question] 201, back-to-back allowed (assumption; H-3)       
+                      expected 409 to deeply equal 201                             
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-014 Back-to-back before A        
+                      (D+298-300)"                                                 
+                                                                                   
+ 06.  AssertionError  [Question] status 400 (409 is logged against PO-7)           
+                      expected 409 to deeply equal 400                             
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-015 Reversed dates (room 2,      
+                      D+311 to D+309)"                                             
+                                                                                   
+ 07.  AssertionError  [Question] the message mentions Check In or Check Out        
+                      messages: failed to create booking: expected false to deeply 
+                      equal true                                                   
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-015 Reversed dates (room 2,      
+                      D+311 to D+309)"                                             
+                                                                                   
+ 08.  AssertionError  [Question] status 400 (409 is logged against PO-7)           
+                      expected 409 to deeply equal 400                             
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-016 Same day, 0 nights (room 2,  
+                      D+313)"                                                      
+                                                                                   
+ 09.  AssertionError  [Question] the message mentions Check In or Check Out        
+                      messages: failed to create booking: expected false to deeply 
+                      equal true                                                   
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-016 Same day, 0 nights (room 2,  
+                      D+313)"                                                      
+                                                                                   
+ 10.  AssertionError  [Fail] no 5xx for client input                               
+                      expected 500 to be below 500                                 
+                      at assertion:0 in test-script                                
+                      inside "20 Regression / API-017 No bookingdates (room 2)"    
+                                                                                   
+ 11.  AssertionError  [Question] status 400 (409 is logged against PO-7)           
+                      expected 500 to deeply equal 400                             
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-017 No bookingdates (room 2)"    
+                                                                                   
+ 12.  AssertionError  [Question] the message mentions Check In or Check Out        
+                      messages: failed to create booking: expected false to deeply 
+                      equal true                                                   
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-017 No bookingdates (room 2)"    
+                                                                                   
+ 13.  AssertionError  [Question] rejected (no AC covers past dates; CAND-08)       
+                      expected 201 to be within 400..499                           
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-019c Past dates (room 2, D-10 to 
+                      D-8)"                                                        
+                                                                                   
+ 14.  AssertionError  [Question] no booking stored (past dates, CAND-08) for these 
+                      nights                                                       
+                      expected 1 to deeply equal +0                                
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-019c Past dates (room 2, D-10 to 
+                      D-8)"                                                        
+                                                                                   
+ 15.  AssertionError  [Fail] AC8: the message names the field (firstname)          
+                      messages: size must be between 3 and 18: expected false to   
+                      deeply equal true                                            
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-021 Firstname 19 chars"          
+                                                                                   
+ 16.  AssertionError  [Fail] AC8: the message names the field (lastname)           
+                      messages: size must be between 3 and 30: expected false to   
+                      deeply equal true                                            
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-022 Lastname 31 chars"           
+                                                                                   
+ 17.  AssertionError  [Fail] AC8: the message names the field (phone)              
+                      messages: size must be between 11 and 21: expected false to  
+                      deeply equal true                                            
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-024 Phone 10 chars"              
+                                                                                   
+ 18.  AssertionError  [Fail] AC6/AC7: rejected (email and phone are required)      
+                      expected 201 to be within 400..499                           
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-025 No email and no phone"       
+                                                                                   
+ 19.  AssertionError  [Fail] AC8: messages name Email and Phone                    
+                      expected '{"bookingdates":{"checkin":"2027-11-1…' to include 
+                      'email'                                                      
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-025 No email and no phone"       
+                                                                                   
+ 20.  AssertionError  [Fail] no booking stored for these nights                    
+                      expected 1 to deeply equal +0                                
+                      at assertion:3 in test-script                                
+                      inside "20 Regression / API-025 No email and no phone"       
+                                                                                   
+ 21.  AssertionError  [Fail] AC8: messages name Firstname, Lastname, Email and     
+                      Phone                                                        
+                      messages: firstname should not be blank | lastname should    
+                      not be blank | must be greater than or equal to 1: expected  
+                      'firstname should not be blank | lastn…' to include 'email'  
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-026 Empty body"                  
+                                                                                   
+ 22.  AssertionError  [Question] rejected with a 4xx (assumption; H-6)             
+                      expected 201 to be within 400..499                           
+                      at assertion:1 in test-script                                
+                      inside "20 Regression / API-027 Room 999 does not exist"     
+                                                                                   
+ 23.  AssertionError  [Question] no booking stored for room 999 for these nights   
+                      expected 1 to deeply equal +0                                
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-027 Room 999 does not exist"     
+                                                                                   
+ 24.  AssertionError  [Question] API-013 and API-014 bookings listed               
+                      expected false to deeply equal true                          
+                      at assertion:2 in test-script                                
+                      inside "20 Regression / API-033 Admin list with token (room  
+                      1)"                        

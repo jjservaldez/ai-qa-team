@@ -1,0 +1,3214 @@
+{
+  "info": {
+    "_postman_id": "21ed0592-053d-5c76-8e69-2da822387935",
+    "name": "Shady Meadows API",
+    "description": "API tests for the booking flow of restful-booker-platform (local copy, commit efe2deb), part of the ai-qa-team portfolio. Test design: api/test-cases.md (v2). Test names start with the verdict a failure means: [Fail], [Question], [Blocked] or [Info]. Run with Newman: see api/README.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 Setup",
+      "description": "Runs before every suite.",
+      "item": [
+        {
+          "name": "S1 Start run: date, password check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": "Computes the run date D once and stops the run if adminPassword is empty."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var now = new Date();",
+                  "var pad = function (x) { return (x < 10 ? '0' : '') + x; };",
+                  "pm.collectionVariables.set('runDate', now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()));",
+                  "pm.collectionVariables.set('notes', '[]');",
+                  "if (!pm.environment.get('adminPassword')) {",
+                  "  console.log('STOP: adminPassword is empty. Set it (type secret) in the local environment.');",
+                  "  postman.setNextRequest(null);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.test('[Blocked] adminPassword is set', function () { pm.expect(pm.environment.get('adminPassword')).to.be.ok; });",
+                  "pm.test('[Blocked] app reachable (200)', function () { pm.response.to.have.status(200); });",
+                  "console.log('runDate = ' + pm.collectionVariables.get('runDate') + '; window D+290 = ' + L.d(290) + ' to D+450 = ' + L.d(450));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-031 Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "The BFF returns the token in the body ({\"token\": ...}); later requests send it as the token cookie.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('reqBody', JSON.stringify({ username: 'admin', password: pm.environment.get('adminPassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "var j = L.json() || {};",
+                  "pm.test('[Blocked] login 200 with a token', function () { pm.response.to.have.status(200); pm.expect(j.token).to.be.a('string'); });",
+                  "if (j.token) { pm.collectionVariables.set('token', j.token); } else { postman.setNextRequest(null); }",
+                  "pm.variables.unset('reqBody');",
+                  "pm.collectionVariables.set('knownIds', '[]');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S2 Rooms 1-3 exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var j = L.json() || {};",
+                  "var ids = (j.rooms || []).map(function (r) { return r.roomid; });",
+                  "pm.collectionVariables.set('roomIds', JSON.stringify(ids));",
+                  "pm.test('[Blocked] rooms 1, 2 and 3 exist', function () { pm.expect(ids).to.include.members([1, 2, 3]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S3 Cleanup by query (before)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": "Deletes every booking in D+290..D+450 for every room plus 999."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.cleanup(L.rooms(), function (n) {",
+                  "  console.log('cleanup before the run removed ' + n + ' booking(s) in D-15..D-1 and D+290..D+450 (rooms ' + L.rooms() + ')');",
+                  "  if (n > 0) { L.note('leftovers from an earlier run removed: ' + n); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S4 Record the inbox baseline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/message",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var list = ((L.json() || {}).messages || []);",
+                  "var max = list.reduce(function (m, x) { return Math.max(m, x.id); }, 0);",
+                  "pm.collectionVariables.set('msgBaseline', String(max));",
+                  "console.log('inbox baseline: highest message id ' + max + ' (' + list.length + ' messages)');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Smoke",
+      "description": "Smoke: API-001, 002, 010, 011, 020. Run as 00 Setup -> 10 Smoke -> 99 Cleanup. The gate is green only if every case is Pass.",
+      "item": [
+        {
+          "name": "API-001 GET rooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
+                  "var j = L.json() || {};",
+                  "var rooms = j.rooms || [];",
+                  "pm.test('[Question] rooms 1, 2 and 3 listed with id, name, type and price > 0', function () {",
+                  "  [1, 2, 3].forEach(function (id) {",
+                  "    var r = rooms.filter(function (x) { return x.roomid === id; })[0];",
+                  "    pm.expect(r, 'room ' + id).to.be.ok;",
+                  "    pm.expect(r.roomName).to.be.a('string');",
+                  "    pm.expect(r.type).to.be.a('string');",
+                  "    pm.expect(r.roomPrice).to.be.a('number').and.above(0);",
+                  "  });",
+                  "});",
+                  "var r1 = rooms.filter(function (x) { return x.roomid === 1; })[0];",
+                  "if (r1) { pm.collectionVariables.set('room1Name', r1.roomName); pm.collectionVariables.set('room1Price', String(r1.roomPrice)); }",
+                  "L.note('fields of room 1: ' + (r1 ? Object.keys(r1).join(', ') : 'none'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-002 GET room 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room/1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
+                  "var j = L.json() || {};",
+                  "var name = pm.collectionVariables.get('room1Name'), price = pm.collectionVariables.get('room1Price');",
+                  "pm.test('[Question] same name and price as API-001', function () {",
+                  "  pm.expect(name, 'API-001 values missing').to.be.ok;",
+                  "  pm.expect(j.roomid).to.eql(1);",
+                  "  pm.expect(j.roomName).to.eql(name);",
+                  "  pm.expect(String(j.roomPrice)).to.eql(price);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-010 Create booking A (room 1, D+300-302)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 300, 302, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var j = L.json() || {};",
+                  "var s0 = JSON.parse(pm.variables.get('reqBody'));",
+                  "pm.test('[Fail] AC1: the body echoes room, names and dates as sent', function () {",
+                  "  pm.expect(j.roomid).to.eql(s0.roomid);",
+                  "  pm.expect(j.firstname).to.eql(s0.firstname);",
+                  "  pm.expect(j.lastname).to.eql(s0.lastname);",
+                  "  pm.expect((j.bookingdates || {}).checkin).to.eql(s0.bookingdates.checkin);",
+                  "  pm.expect((j.bookingdates || {}).checkout).to.eql(s0.bookingdates.checkout);",
+                  "});",
+                  "L.note('bookingid in body: ' + (j.bookingid !== undefined));",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-011 Duplicate booking A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-01",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 300, 302, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
+                  "var j = L.json() || {};",
+                  "pm.test('[Question] body uses the errors array (BUG-01)', function () { pm.expect(j.errors).to.be.an('array'); });",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] AC10: no second booking (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-020 Firstname too short (Al)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 340, 341, { firstname: 'Al' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (firstname)', function () {",
+                  "  pm.expect([\"firstname\", \"first name\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "20 Regression",
+      "description": "Run as 00 Setup -> 20 Regression -> 30 Layer isolation -> 99 Cleanup, then scripts/race.js.",
+      "item": [
+        {
+          "name": "R00 Create anchor A (room 1, D+300-302)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 300, 302, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R01 Anchor A is the only booking in room 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.list(1, function (e, arr) {",
+                  "  var inWin = arr.filter(function (b) { return L.inWindow(b, 290, 450); });",
+                  "  pm.test('[Blocked] only anchor A in room 1 for D+290..D+450', function () {",
+                  "    pm.expect(inWin.length).to.eql(1);",
+                  "    pm.expect(L.match(inWin[0], 300, 302)).to.eql(true);",
+                  "  });",
+                  "  if (inWin[0]) { pm.collectionVariables.set('anchorId', String(inWin[0].bookingid)); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-003 GET room 999",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room/999",
+            "description": "Ticket: CAND-14"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Question] 404', function () { pm.expect(pm.response.code).to.eql(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-005 Availability, free window",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('ci', L.d(380)); pm.variables.set('co', L.d(382));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
+                  "var ids = ((L.json() || {}).rooms || []).map(function (r) { return r.roomid; });",
+                  "var all = JSON.parse(pm.collectionVariables.get('roomIds') || '[]');",
+                  "L.note('expected rooms (from S2) ' + all + '; listed ' + ids);",
+                  "pm.test('[Question] every room from S2 listed', function () { pm.expect(ids).to.include.members(all); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-006 Availability, A fully inside",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('ci', L.d(299)); pm.variables.set('co', L.d(303));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "var ids = ((L.json() || {}).rooms || []).map(function (r) { return r.roomid; });",
+                  "L.note('listed ' + ids);",
+                  "pm.test('[Question] room 1 not listed (assumption based on AC10)', function () { pm.expect(ids).to.not.include(1); });",
+                  "pm.test('[Question] rooms 2 and 3 listed', function () { pm.expect(ids).to.include.members([2, 3]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-007 Availability, partial overlap with A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
+            "description": "Ticket: CAND-18"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('ci', L.d(301)); pm.variables.set('co', L.d(304));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "var ids = ((L.json() || {}).rooms || []).map(function (r) { return r.roomid; });",
+                  "L.note('listed ' + ids);",
+                  "pm.test('[Question] room 1 not listed (assumption based on AC10; H-2, CAND-18)', function () { pm.expect(ids).to.not.include(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-009 Availability, overlap with the start of A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
+            "description": "Ticket: CAND-18"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('ci', L.d(298)); pm.variables.set('co', L.d(301));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "var ids = ((L.json() || {}).rooms || []).map(function (r) { return r.roomid; });",
+                  "L.note('listed ' + ids);",
+                  "pm.test('[Question] room 1 not listed (assumption based on AC10; H-2, CAND-18)', function () { pm.expect(ids).to.not.include(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-008 Availability, reversed range over A (D+302 to D+299)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room?checkin={{ci}}&checkout={{co}}",
+            "description": "Ticket: BACKLOG #2 · BUG-02"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('ci', L.d(302)); pm.variables.set('co', L.d(299));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "var code = pm.response.code;",
+                  "var ids = ((L.json() || {}).rooms || []).map(function (r) { return r.roomid; });",
+                  "L.note('listed ' + ids + ' (if room 1 is missing, the range was swapped; if all rooms are listed, it was ignored)');",
+                  "pm.test('[Question] a 4xx, or a 200 with no rooms listed (assumption based on AC11)', function () {",
+                  "  pm.expect((code >= 400 && code < 500) || (code === 200 && ids.length === 0), 'status ' + code + ', rooms ' + ids).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-012 Partial overlap (room 1, D+301-303)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 301, 303, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-018 Encloses A (room 1, D+299-303)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 299, 303, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-013 Back-to-back after A (D+302-304)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.setBody(L.body(1, 302, 304, null));",
+                  "    L.snapshot('snapBefore');",
+                  "",
+                  "L.list(1, function (e, arr) {",
+                  "  pm.collectionVariables.set('anchorPresent', String(arr.some(function (b) { return L.match(b, 300, 302); })));",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Blocked] anchor A exists', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });",
+                  "pm.test('[Question] 201, back-to-back allowed (assumption)', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "var code = pm.response.code;",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Question] new bookings match the status (1 if 201, 0 otherwise)', function () { pm.expect(news.length).to.eql(code === 201 ? 1 : 0); });",
+                  "  news.forEach(function (x) { L.known(x.id, x.room); });",
+                  "  if (news.length === 1) {",
+                  "    var b = news[0].b;",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-014 Back-to-back before A (D+298-300)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: PO-8",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.setBody(L.body(1, 298, 300, null));",
+                  "    L.snapshot('snapBefore');",
+                  "",
+                  "L.list(1, function (e, arr) {",
+                  "  pm.collectionVariables.set('anchorPresent', String(arr.some(function (b) { return L.match(b, 300, 302); })));",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Blocked] anchor A exists', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });",
+                  "pm.test('[Question] 201, back-to-back allowed (assumption; H-3, PO-8)', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "var code = pm.response.code;",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Question] new bookings match the status (1 if 201, 0 otherwise)', function () { pm.expect(news.length).to.eql(code === 201 ? 1 : 0); });",
+                  "  news.forEach(function (x) { L.known(x.id, x.room); });",
+                  "  if (news.length === 1) {",
+                  "    var b = news[0].b;",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-015 Reversed dates (room 2, D+311 to D+309)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-02 · PO-7 · BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(2, 311, 309, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var txt = L.errorsText().toLowerCase();",
+                  "pm.test('[Question] status 400 (409 is a Question, PO-7)', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect((L.errorsList() || []).length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names Check In or Check Out', function () {",
+                  "  pm.expect(/check ?in|check ?out|checkin|checkout|date/.test(txt), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-016 Same day, 0 nights (room 2, D+313)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-02 · PO-7 · BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(2, 313, 313, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var txt = L.errorsText().toLowerCase();",
+                  "pm.test('[Question] status 400 (409 is a Question, PO-7)', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect((L.errorsList() || []).length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names Check In or Check Out', function () {",
+                  "  pm.expect(/check ?in|check ?out|checkin|checkout|date/.test(txt), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-017 No bookingdates (room 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: CAND-19 · BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var b = L.body(2, 308, 309, null); delete b.bookingdates; L.setBody(b);",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "    var txt = L.errorsText().toLowerCase();",
+                  "    pm.test('[Question] status 400 (409 is a Question)', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "    pm.test('[Fail] AC8: exactly one message', function () { pm.expect((L.errorsList() || []).length, 'messages: ' + txt).to.eql(1); });",
+                  "    pm.test('[Fail] AC8: the message names Check In or Check Out', function () {",
+                  "      pm.expect(/check ?in|check ?out|checkin|checkout|date/.test(txt), 'messages: ' + txt).to.eql(true);",
+                  "    });",
+                  "",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-019a Invalid date 2026-13-45",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(2, 315, 316, { bookingdates: { checkin: '2026-13-45', checkout: L.d(316) } }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var txt = L.errorsText().toLowerCase();",
+                  "pm.test('[Question] 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect((L.errorsList() || []).length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names Check In or Check Out', function () {",
+                  "  pm.expect(/check ?in|check ?out|checkin|checkout|date/.test(txt), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-019b Invalid date abc",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(2, 317, 318, { bookingdates: { checkin: 'abc', checkout: L.d(318) } }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var txt = L.errorsText().toLowerCase();",
+                  "pm.test('[Question] 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect((L.errorsList() || []).length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names Check In or Check Out', function () {",
+                  "  pm.expect(/check ?in|check ?out|checkin|checkout|date/.test(txt), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-019c Past dates (room 2, D-10 to D-8)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: CAND-08 · PO-2",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(2, -10, -8, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "        L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "pm.test('[Question] rejected (no AC covers past dates; CAND-08, PO-2)', function () { pm.expect(pm.response.code).to.be.within(400, 499); });",
+                  "",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Question] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-021 Firstname 19 chars",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 342, 343, { firstname: 'Abcdefghijklmnopqrs' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (firstname)', function () {",
+                  "  pm.expect([\"firstname\", \"first name\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-022 Lastname 31 chars",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 344, 345, { lastname: 'Abcdefghijklmnopqrstuvwxyzabcde' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (lastname)', function () {",
+                  "  pm.expect([\"lastname\", \"last name\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-023 Email test.com",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05 (format message accepted as naming the field)",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 346, 347, { email: 'test.com' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (email)', function () {",
+                  "  pm.expect([\"email\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-024 Phone 10 chars",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 348, 349, { phone: '0123456789' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (phone)', function () {",
+                  "  pm.expect([\"phone\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-050 Firstname blank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 354, 355, { firstname: '   ' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (firstname)', function () {",
+                  "  pm.expect([\"firstname\", \"first name\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-051 Firstname 10,000 chars",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 356, 357, { firstname: new Array(10001).join('a') }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var errs = L.errorsList() || [];",
+                  "var txt = errs.join(' | ').toLowerCase();",
+                  "pm.test('[Question] status 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: exactly one message', function () { pm.expect(errs.length, 'messages: ' + txt).to.eql(1); });",
+                  "pm.test('[Fail] AC8: the message names the field (firstname)', function () {",
+                  "  pm.expect([\"firstname\", \"first name\"].some(function (w) { return txt.indexOf(w) >= 0; }), 'messages: ' + txt).to.eql(true);",
+                  "});",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-025 No email and no phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: CAND-20",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 350, 351, { email: undefined, phone: undefined }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "        L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "var txt = (L.errorsList() || []).join(' | ').toLowerCase();",
+                  "pm.test('[Fail] AC6/AC7: rejected (email and phone are required; CAND-20)', function () { pm.expect(pm.response.code).to.be.within(400, 499); });",
+                  "pm.test('[Fail] AC8: the error messages name Email and Phone', function () { pm.expect(txt).to.include('email'); pm.expect(txt).to.include('phone'); });",
+                  "",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-026 Empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: CAND-20 · BUG-05",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('reqBody', '{}');",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "var txt = (L.errorsList() || []).join(' | ').toLowerCase();",
+                  "pm.test('[Question] 400 (409 is a Question)', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "pm.test('[Fail] AC8: messages name Firstname, Lastname, Email and Phone', function () {",
+                  "  ['first', 'last', 'email', 'phone'].forEach(function (w) { pm.expect(txt, 'messages: ' + txt).to.include(w); });",
+                  "});",
+                  "",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-027 Room 999 does not exist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: CAND-21",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(999, 352, 353, null));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "        L.timing(); L.record(); L.no5xx();",
+                  "",
+                  "pm.test('[Question] rejected with a 4xx (assumption; H-6, CAND-21)', function () { pm.expect(pm.response.code).to.be.within(400, 499); });",
+                  "",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Question] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-052a Lastname O'Brien",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 358, 359, { lastname: \"O'Brien\" }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Question] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Question] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-052b Firstname José",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 360, 361, { firstname: 'José' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Question] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Question] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-053a roomid 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 341, 342, { roomid: 0 }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Question] 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-053b roomid \"abc\"",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 341, 342, { roomid: 'abc' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Question] 400', function () { pm.expect(pm.response.code).to.eql(400); });",
+                  "",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "  if (news.length) {",
+                  "    news.forEach(function (x) { L.del(x.id); });",
+                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028a firstname 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 362, 363, { firstname: 'Ana' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028b firstname 18",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 365, 366, { firstname: 'Abcdefghijklmnopqr' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028c lastname 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 368, 369, { lastname: 'Lee' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028d lastname 30",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 371, 372, { lastname: 'Abcdefghijklmnopqrstuvwxyzabcd' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-028e phone 21",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 374, 375, { phone: '012345678901234567890' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "    pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid);",
+                  "      pm.expect(b.firstname).to.eql(sent.firstname);",
+                  "      pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin);",
+                  "      pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-030 Admin list without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/booking?roomid=1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test('[Question] security: no booking data in the body', function () { pm.expect(pm.response.text()).to.not.include('bookingid'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-032 Login with wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "pm.variables.set('reqBody', JSON.stringify({ username: 'admin', password: 'wrong-password-' + Date.now() }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test('[Question] security: no token in the body', function () { pm.expect((L.json() || {}).token).to.not.be.ok; });",
+                  "var sc = pm.response.headers.all().filter(function (h) { return /^set-cookie$/i.test(h.key); }).map(function (h) { return h.value; });",
+                  "L.note('Set-Cookie headers: ' + (sc.length ? sc.map(function (v) { return v.split('=')[0]; }).join(', ') : 'none'));",
+                  "pm.test('[Question] security: no token cookie set', function () { pm.expect(sc.some(function (v) { return /^token=/i.test(v); })).to.eql(false); });",
+                  "pm.variables.unset('reqBody');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-033 Admin list with token (room 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/booking?roomid=1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "pm.test('[Fail] 200', function () { pm.response.to.have.status(200); });",
+                  "var arr = (L.json() || {}).bookings || [];",
+                  "var ids = arr.map(function (b) { return b.bookingid; });",
+                  "var expected = JSON.parse(pm.collectionVariables.get('knownIds') || '[]').filter(function (x) { return x.room === 1; }).map(function (x) { return x.id; });",
+                  "L.note('room 1 ids listed ' + ids + '; room-1 bookings this run created ' + expected);",
+                  "pm.test('[Fail] AC1: A listed with the dates sent', function () { pm.expect(arr.some(function (b) { return L.match(b, 300, 302); })).to.eql(true); });",
+                  "pm.test('[Fail] every room-1 booking this run created is listed', function () { pm.expect(ids).to.include.members(expected); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-054a GET booking A without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/booking/{{anchorId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test('[Question] security: no booking data in the body', function () { pm.expect(pm.response.text()).to.not.include('Gonzalez'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-054b PUT booking A without token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking/{{anchorId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 300, 302, { lastname: 'Changed' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "L.list(1, function (e, arr) {",
+                  "  var a = arr.filter(function (b) { return L.match(b, 300, 302); })[0] || {};",
+                  "  pm.test('[Question] security: A unchanged (lastname still Gonzalez)', function () { pm.expect(a.lastname).to.eql('Gonzalez'); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-035 DELETE booking A without token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/booking/{{anchorId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "pm.test('[Question] 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "L.count(1, 300, 302, function (n) { pm.test('[Question] security: A still listed', function () { pm.expect(n).to.eql(1); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-056 Contact details reach the admin inbox",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/booking",
+            "description": "Ticket: PO-9",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var letters = 'abcdefghijklmnopqrstuvwxyz', tag = '';",
+                  "for (var i = 0; i < 6; i++) { tag += letters[Math.floor(Math.random() * 26)]; }",
+                  "var last = 'Inbox' + tag;",
+                  "pm.collectionVariables.set('inboxName', 'Contact ' + last);",
+                  "L.setBody(L.body(2, 320, 321, { firstname: 'Contact', lastname: last, email: 'contact.' + tag + '@example.com', phone: '0198765432' + '1' }));",
+                  "L.snapshot('snapBefore');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record(); L.no5xx();",
+                  "pm.test('[Fail] accepted (2xx; AC9)', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+                  "pm.test('[Question] exactly 201', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "var sent = JSON.parse(pm.variables.get('reqBody'));",
+                  "L.created(function (news) {",
+                  "  pm.test('[Fail] exactly one new booking stored', function () { pm.expect(news.length).to.eql(1); });",
+                  "  var b = (news[0] || {}).b;",
+                  "  if (b) {",
+                  "    L.known(b.bookingid, b.roomid);",
+                  "    pm.test('[Fail] AC1: stored room, names and dates match what was sent', function () {",
+                  "      pm.expect(b.roomid).to.eql(sent.roomid); pm.expect(b.firstname).to.eql(sent.firstname); pm.expect(b.lastname).to.eql(sent.lastname);",
+                  "      pm.expect((b.bookingdates || {}).checkin).to.eql(sent.bookingdates.checkin); pm.expect((b.bookingdates || {}).checkout).to.eql(sent.bookingdates.checkout);",
+                  "    });",
+                  "  }",
+                  "});",
+                  "var name = pm.collectionVariables.get('inboxName');",
+                  "pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, res) {",
+                  "  var list = []; try { list = res.json().messages || []; } catch (x) { list = []; }",
+                  "  var m = list.filter(function (x) { return x.name === name; })[0];",
+                  "  pm.test('[Question] a message for this booking is in the admin inbox (PO-9)', function () { pm.expect(m, 'name ' + name).to.be.ok; });",
+                  "  if (!m) { return; }",
+                  "  pm.sendRequest({ url: L.url('/message/' + m.id), method: 'GET', header: { Cookie: L.auth() } }, function (e2, r2) {",
+                  "    var msg = {}; try { msg = r2.json(); } catch (x) { msg = {}; }",
+                  "    L.note('inbox message ' + m.id + ': email ' + msg.email + ', phone ' + msg.phone + ', subject ' + msg.subject);",
+                  "    pm.test('[Question] the message carries the email and phone that were sent (PO-9)', function () {",
+                  "      pm.expect(msg.email).to.eql(sent.email);",
+                  "      pm.expect(msg.phone).to.eql(sent.phone);",
+                  "    });",
+                  "    pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function () {});",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-057 Admin inbox list without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/message",
+            "description": "Ticket: CAND-22"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing(); L.record();",
+                  "var list = ((L.json() || {}).messages || []);",
+                  "L.note('messages listed without a token: ' + list.length + (list.length ? ' (first name field: ' + list[0].name + ')' : ''));",
+                  "pm.test('[Question] 401 or 403 (assumption: the admin inbox is private; H-7)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-036 Report for room 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/report/room/1",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.timing();",
+                  "pm.test('[Question] 200', function () { pm.response.to.have.status(200); });",
+                  "var rep = (L.json() || {}).report || [];",
+                  "L.note('report entries ' + JSON.stringify(rep).slice(0, 500));",
+                  "pm.test(\"[Question] an entry with start D+300 and end D+302 exactly (A's stay)\", function () {",
+                  "  pm.expect(rep.some(function (r) { return r.start === L.d(300) && r.end === L.d(302); })).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "30 Layer isolation",
+      "description": "Diagnostic. Verdict Info. Needs ports 3000 and 3001.",
+      "item": [
+        {
+          "name": "API-040 Room service: GET room 999",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{roomServiceUrl}}/room/999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.record();",
+                  "L.note('Info: room service answered ' + pm.response.code + ' with body ' + pm.response.text().slice(0, 1000) + ' (404 here and 500 at the BFF: the BFF converts; 500 here: the defect is in the room service)');",
+                  "pm.test('[Info] recorded', function () { pm.expect(true).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-041a Booking service: first POST (room 1, D+384-386)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{bookingServiceUrl}}/booking/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 384, 386, null));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.record();",
+                  "L.note('Info: first POST ' + pm.response.code);",
+                  "pm.test('[Info] recorded', function () { pm.expect(true).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-041b Booking service: duplicate POST, then delete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{bookingServiceUrl}}/booking/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(1, 384, 386, null));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.record();",
+                  "L.note('Info: duplicate POST ' + pm.response.code + ', body \"' + pm.response.text().slice(0, 1000) + '\" (empty: the BFF invents its error body)');",
+                  "L.list(1, function (e, arr) { arr.filter(function (b) { return L.match(b, 384, 386); }).forEach(function (b) { L.del(b.bookingid); }); });",
+                  "pm.test('[Info] recorded', function () { pm.expect(true).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-042 Booking service: firstname Al (room 3, D+398-399)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{bookingServiceUrl}}/booking/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.setBody(L.body(3, 398, 399, { firstname: 'Al' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.record();",
+                  "var j = L.json() || {};",
+                  "L.note('Info: service validation ' + pm.response.code + ', fieldErrors ' + JSON.stringify(j.fieldErrors) + ', error ' + j.error);",
+                  "pm.test('[Info] recorded', function () { pm.expect(true).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-043 Booking service: no bookingdates (room 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{bookingServiceUrl}}/booking/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reqBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var b = L.body(2, 308, 309, null); delete b.bookingdates; L.setBody(b);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.record();",
+                  "L.note('Info: service without dates ' + pm.response.code + ' in ' + pm.response.responseTime + ' ms, body ' + pm.response.text().slice(0, 500) + ' (compare with API-017 at the BFF)');",
+                  "pm.test('[Info] recorded', function () { pm.expect(true).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "99 Cleanup",
+      "description": "Runs after every suite.",
+      "item": [
+        {
+          "name": "C1 Cleanup by query (after)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "L.cleanup(L.rooms(), function (n) { console.log('cleanup after the run removed ' + n + ' booking(s)'); });",
+                  "L.cleanMessages(function (n) { console.log('cleanup removed ' + n + ' booking message(s) this run created in the admin inbox'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C2 Nothing left in the window",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/room",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('lib'));",
+                  "",
+                  "var rooms = L.rooms(), left = 0, pending = rooms.length;",
+                  "rooms.forEach(function (room) {",
+                  "  L.list(room, function (e, arr) {",
+                  "    left += arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); }).length;",
+                  "    pending -= 1;",
+                  "    if (!pending) {",
+                  "      pm.test('[Fail] no bookings left in D-15..D-1 or D+290..D+450', function () { pm.expect(left).to.eql(0); });",
+                  "      console.log('NOTES ' + pm.collectionVariables.get('notes'));",
+                  "      L.newBookingMessages(function (msgs) {",
+                  "        pm.test('[Fail] no booking messages from this run left in the inbox', function () { pm.expect(msgs.length).to.eql(0); });",
+                  "      });",
+                  "    }",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request (not after pm.sendRequest calls): records the request's own status and time.",
+          "pm.test('[Status] ' + pm.response.code + ' · ' + pm.response.responseTime + ' ms', function () {});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "lib",
+      "value": "var L = {\n  d: function (n) {\n    var b = new Date(pm.collectionVariables.get('runDate') + 'T00:00:00Z');\n    b.setUTCDate(b.getUTCDate() + n);\n    return b.toISOString().slice(0, 10);\n  },\n  body: function (room, ci, co, over) {\n    var b = { roomid: room, firstname: 'Maria', lastname: 'Gonzalez', depositpaid: false,\n      email: 'maria.gonzalez@example.com', phone: '01234567890',\n      bookingdates: { checkin: L.d(ci), checkout: L.d(co) } };\n    if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }\n    return b;\n  },\n  setBody: function (obj) { pm.variables.set('reqBody', JSON.stringify(obj)); },\n  url: function (p) { return pm.environment.get('baseUrl') + p; },\n  auth: function () { return 'token=' + pm.collectionVariables.get('token'); },\n  list: function (room, cb) {\n    pm.sendRequest({ url: L.url('/booking?roomid=' + room), method: 'GET', header: { Cookie: L.auth() } }, function (err, res) {\n      var arr = [];\n      try { arr = res.json().bookings || []; } catch (e) { arr = []; }\n      cb(err, arr, res);\n    });\n  },\n  match: function (b, ci, co) { var bd = b.bookingdates || {}; return bd.checkin === L.d(ci) && bd.checkout === L.d(co); },\n  inWindow: function (b, from, to) {\n    var bd = b.bookingdates || {}, lo = L.d(from), hi = L.d(to);\n    return (bd.checkin >= lo && bd.checkin <= hi) || (bd.checkout >= lo && bd.checkout <= hi);\n  },\n  del: function (id, cb) {\n    pm.sendRequest({ url: L.url('/booking/' + id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e, r) { if (cb) { cb(e, r); } });\n  },\n  count: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) { cb(arr.filter(function (b) { return L.match(b, ci, co); }).length, arr); });\n  },\n  purge: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) {\n      var t = arr.filter(function (b) { return L.match(b, ci, co); });\n      if (!t.length) { if (cb) { cb(0); } return; }\n      var k = 0;\n      t.forEach(function (b) { L.del(b.bookingid, function () { k += 1; if (k === t.length && cb) { cb(t.length); } }); });\n    });\n  },\n  cleanup: function (rooms, cb) {\n    var pending = rooms.length, removed = 0;\n    if (!pending) { cb(0); return; }\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        var t = arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); });\n        var n = t.length;\n        if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }\n        t.forEach(function (b) {\n          L.del(b.bookingid, function () { removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } } });\n        });\n      });\n    });\n  },\n  rooms: function () { var r = JSON.parse(pm.collectionVariables.get('roomIds') || '[1,2,3]'); [0, 999].forEach(function (x) { if (r.indexOf(x) < 0) { r.push(x); } }); return r; },\n  // Snapshot of every booking id in every room (plus 0 and 999), for \"nothing stored\" checks that don't depend on dates.\n  snapshot: function (key, cb) {\n    var rooms = L.rooms(), pending = rooms.length, all = [];\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });\n        pending -= 1;\n        if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }\n      });\n    });\n  },\n  // New bookings since the pre-request snapshot.\n  created: function (cb) {\n    var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');\n    L.snapshot(null, function (all) { cb(all.filter(function (x) { return before.indexOf(x.id) < 0; })); });\n  },\n  known: function (id, room) {\n    var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');\n    if (!k.some(function (x) { return x.id === id; })) { k.push({ id: id, room: room }); }\n    pm.collectionVariables.set('knownIds', JSON.stringify(k));\n  },\n  note: function (msg) {\n    var n = JSON.parse(pm.collectionVariables.get('notes') || '[]');\n    n.push(pm.info.requestName + ': ' + msg);\n    pm.collectionVariables.set('notes', JSON.stringify(n));\n    console.log('NOTE ' + pm.info.requestName + ': ' + msg);\n  },\n  timing: function () { if (pm.response.responseTime > 2000) { L.note('response time ' + pm.response.responseTime + ' ms (over 2 s; reported, not a verdict)'); } },\n  json: function () { try { return pm.response.json(); } catch (e) { return null; } },\n  no5xx: function () { pm.test('[Fail] no 5xx for client input', function () { pm.expect(pm.response.code).to.be.below(500); }); },\n  errorsText: function () {\n    var j = L.json();\n    if (!j) { return ''; }\n    if (Array.isArray(j.errors)) { return j.errors.join(' | '); }\n    if (j.error) { return String(j.error); }\n    return JSON.stringify(j);\n  },\n  record: function () {\n    var sent = '';\n    if (['POST', 'PUT'].indexOf(pm.request.method) >= 0) {\n      sent = pm.variables.get('reqBody') || '';\n      if (/password/i.test(sent)) { sent = '[not logged]'; }\n      if (sent.length > 400) { sent = sent.slice(0, 400) + '...(' + sent.length + ' chars)'; }\n    }\n    var authSent = pm.request.headers.has('Cookie') || pm.request.headers.has('Authorization');\n    L.note((sent ? 'sent ' + sent + ' · ' : '') + 'auth header ' + (authSent ? 'present' : 'absent') + ' · status ' + pm.response.code + ', body ' + pm.response.text().slice(0, 1000));\n  },\n  messages: function (cb) {\n    pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, r) {\n      var list = []; try { list = r.json().messages || []; } catch (x) { list = []; }\n      cb(list);\n    });\n  },\n  // Booking messages created since Setup recorded the highest message id (S4).\n  newBookingMessages: function (cb) {\n    var base = Number(pm.collectionVariables.get('msgBaseline') || '0');\n    L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });\n  },\n  cleanMessages: function (cb) {\n    L.newBookingMessages(function (list) {\n      if (!list.length) { cb(0); return; }\n      var k = 0;\n      list.forEach(function (m) {\n        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function () { k += 1; if (k === list.length) { cb(list.length); } });\n      });\n    });\n  },\n  errorsList: function () { var j = L.json(); return (j && Array.isArray(j.errors)) ? j.errors : null; }\n};\n"
+    },
+    {
+      "key": "runDate",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "notes",
+      "value": "[]"
+    },
+    {
+      "key": "roomIds",
+      "value": "[1,2,3]"
+    },
+    {
+      "key": "anchorId",
+      "value": ""
+    }
+  ]
+}

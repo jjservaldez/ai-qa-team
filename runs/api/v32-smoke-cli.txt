@@ -1,0 +1,246 @@
+newman
+
+Shady Meadows API
+
+❏ 00 Setup
+↳ S1 Start run: date, password check
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 52ms]
+  ✓  [Status] 200 · 52 ms
+  ✓  [Blocked] adminPassword is set
+  ✓  [Blocked] app reachable (200)
+  ┌
+  │ 'runDate = 2026-11-29; window D+290 = 2027-09-15 to D+
+  │ 450 = 2028-02-22'
+  └
+
+↳ API-031 Login
+  POST http://localhost:3003/api/auth/login [200 OK, 278B, 11ms]
+  ✓  [Status] 200 · 11 ms
+  ✓  [Blocked] login 200 with a token
+
+↳ S2 Rooms 1-3 exist
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 18ms]
+  ✓  [Status] 200 · 18 ms
+  ✓  [Blocked] rooms 1, 2 and 3 exist
+
+↳ S3 Cleanup by query (before)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 9ms]
+  ✓  [Status] 200 · 9 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 412B, 44ms]
+[200 OK, 416B, 45ms]
+[200 OK, 265B, 46ms]
+[200 OK, 418B, 49ms]
+[200 OK, 265B, 49ms]
+  ┌
+  │ 'cleanup before the run removed 0 booking(s) in D-15..
+  │ D-1 and D+290..D+450 (rooms 1,2,3,0,999)'
+  └
+
+↳ S4 Record the inbox baseline
+  GET http://localhost:3003/api/message [200 OK, 334B, 10ms]
+  ✓  [Status] 200 · 10 ms
+  ┌
+  │ 'inbox baseline: highest message id 1 (1 messages)'
+  └
+
+❏ 10 Smoke
+↳ API-001 GET rooms
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 6ms]
+  ✓  [Status] 200 · 6 ms
+  ✓  [Question] 200
+  ✓  [Question] rooms 1, 2 and 3 listed with id, name, type and price > 0
+  ┌
+  │ 'NOTE API-001 GET rooms: fields of room 1: accessible,
+  │  description, features, image, roomName, roomPrice, ro
+  │ omid, type'
+  └
+
+↳ API-002 GET room 1
+  GET http://localhost:3003/api/room/1 [200 OK, 513B, 10ms]
+  ✓  [Status] 200 · 10 ms
+  ✓  [Question] 200
+  ✓  [Question] same name and price as API-001
+
+↳ API-010 Create booking A (room 1, D+300-302)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 412B, 15ms]
+[200 OK, 418B, 17ms]
+[200 OK, 416B, 18ms]
+[200 OK, 265B, 18ms]
+[200 OK, 265B, 19ms]
+  POST http://localhost:3003/api/booking [201 Created, 408B, 21ms]
+  ✓  [Status] 201 · 21 ms
+  ┌
+  │ 'NOTE API-010 Create booking A (room 1, D+300-302): se
+  │ nt {"roomid":1,"firstname":"Maria","lastname":"Gonzale
+  │ z","depositpaid":false,"email":"maria.gonzalez@example
+  │ .com","phone":"01234567890","bookingdates":{"checkin":
+  │ "2027-09-25","checkout":"2027-09-27"}} · auth header a
+  │ bsent · status 201, body {"bookingdates":{"checkin":"2
+  │ 027-09-25","checkout":"2027-09-27"},"bookingid":89,"de
+  │ positpaid":false,"firstname":"Maria","lastname":"Gonza
+  │ lez","roomid":1}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Fail] accepted (2xx; AC9)
+  ✓  [Question] exactly 201
+  ✓  [Fail] AC1: the body echoes room, names and dates as sent
+  ┌
+  │ 'NOTE API-010 Create booking A (room 1, D+300-302): bo
+  │ okingid in body: true'
+  └
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 12ms]
+[200 OK, 418B, 14ms]
+[200 OK, 416B, 15ms]
+[200 OK, 265B, 15ms]
+[200 OK, 265B, 16ms]
+  ✓  [Fail] exactly one new booking stored
+  ✓  [Fail] AC1: stored room, names and dates match what was sent
+
+↳ API-011 Duplicate booking A
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 14ms]
+[200 OK, 265B, 15ms]
+[200 OK, 416B, 16ms]
+[200 OK, 566B, 17ms]
+[200 OK, 265B, 17ms]
+  POST http://localhost:3003/api/booking [409 Conflict, 292B, 5ms]
+  ✓  [Status] 409 · 5 ms
+  ┌
+  │ 'NOTE API-011 Duplicate booking A: sent {"roomid":1,"f
+  │ irstname":"Maria","lastname":"Gonzalez","depositpaid":
+  │ false,"email":"maria.gonzalez@example.com","phone":"01
+  │ 234567890","bookingdates":{"checkin":"2027-09-25","che
+  │ ckout":"2027-09-27"}} · auth header absent · status 40
+  │ 9, body {"error":"Failed to create booking"}'
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] 409
+  1. [Question] body uses the errors array (BUG-01)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 14ms]
+[200 OK, 416B, 16ms]
+[200 OK, 418B, 16ms]
+[200 OK, 265B, 17ms]
+[200 OK, 265B, 17ms]
+  ✓  [Fail] AC10: no second booking (no new booking in any room)
+
+↳ API-020 Firstname too short (Al)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 566B, 11ms]
+[200 OK, 418B, 13ms]
+[200 OK, 416B, 14ms]
+[200 OK, 265B, 14ms]
+[200 OK, 265B, 15ms]
+  POST http://localhost:3003/api/booking [400 Bad Request, 303B, 10ms]
+  ✓  [Status] 400 · 10 ms
+  ┌
+  │ 'NOTE API-020 Firstname too short (Al): sent {"roomid"
+  │ :3,"firstname":"Al","lastname":"Gonzalez","depositpaid
+  │ ":false,"email":"maria.gonzalez@example.com","phone":"
+  │ 01234567890","bookingdates":{"checkin":"2027-11-04","c
+  │ heckout":"2027-11-05"}} · auth header absent · status 
+  │ 400, body {"errors":["size must be between 3 and 18"]}
+  │ '
+  └
+  ✓  [Fail] no 5xx for client input
+  ✓  [Question] status 400
+  ✓  [Fail] AC8: exactly one message
+  2. [Fail] AC8: the message names the field (firstname)
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 418B, 21ms]
+[200 OK, 416B, 22ms]
+[200 OK, 566B, 24ms]
+[200 OK, 265B, 23ms]
+[200 OK, 265B, 24ms]
+  ✓  [Fail] nothing stored (no new booking in any room)
+
+❏ 99 Cleanup
+↳ C1 Cleanup by query (after)
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 8ms]
+  ✓  [Status] 200 · 8 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999   GET http://localhost:3003/api/message [200 OK, 566B, 14ms]
+[200 OK, 418B, 16ms]
+  DELETE http://localhost:3003/api/booking/89 [200 OK, 416B, 17ms]
+[200 OK, 265B, 17ms]
+[200 OK, 265B, 18ms]
+[200 OK, 417B, 19ms]
+  DELETE http://localhost:3003/api/message/84 [202 Accepted, 129B, 19ms]
+  ┌
+  │ 'cleanup after the run removed 1 booking(s)'
+  └
+[202 Accepted, 129B, 24ms]
+  ┌
+  │ 'cleanup removed 1 booking message(s) this run created
+  │  in the admin inbox'
+  └
+
+↳ C2 Nothing left in the window
+  GET http://localhost:3003/api/room [200 OK, 1.15kB, 7ms]
+  ✓  [Status] 200 · 7 ms
+  GET http://localhost:3003/api/booking?roomid=1   GET http://localhost:3003/api/booking?roomid=2   GET http://localhost:3003/api/booking?roomid=3   GET http://localhost:3003/api/booking?roomid=0   GET http://localhost:3003/api/booking?roomid=999 [200 OK, 412B, 13ms]
+[200 OK, 416B, 15ms]
+[200 OK, 265B, 16ms]
+[200 OK, 265B, 16ms]
+[200 OK, 418B, 18ms]
+  ✓  [Fail] no bookings left in D-15..D-1 or D+290..D+450
+  ┌
+  │ 'NOTES ["API-001 GET rooms: fields of room 1: accessib
+  │ le, description, features, image, roomName, roomPrice,
+  │  roomid, type","API-010 Create booking A (room 1, D+30
+  │ 0-302): sent {\\"roomid\\":1,\\"firstname\\":\\"Maria\
+  │ \",\\"lastname\\":\\"Gonzalez\\",\\"depositpaid\\":fal
+  │ se,\\"email\\":\\"maria.gonzalez@example.com\\",\\"pho
+  │ ne\\":\\"01234567890\\",\\"bookingdates\\":{\\"checkin
+  │ \\":\\"2027-09-25\\",\\"checkout\\":\\"2027-09-27\\"}}
+  │  · auth header absent · status 201, body {\\"bookingda
+  │ tes\\":{\\"checkin\\":\\"2027-09-25\\",\\"checkout\\":
+  │ \\"2027-09-27\\"},\\"bookingid\\":89,\\"depositpaid\\"
+  │ :false,\\"firstname\\":\\"Maria\\",\\"lastname\\":\\"G
+  │ onzalez\\",\\"roomid\\":1}","API-010 Create booking A 
+  │ (room 1, D+300-302): bookingid in body: true","API-011
+  │  Duplicate booking A: sent {\\"roomid\\":1,\\"firstnam
+  │ e\\":\\"Maria\\",\\"lastname\\":\\"Gonzalez\\",\\"depo
+  │ sitpaid\\":false,\\"email\\":\\"maria.gonzalez@example
+  │ .com\\",\\"phone\\":\\"01234567890\\",\\"bookingdates\
+  │ \":{\\"checkin\\":\\"2027-09-25\\",\\"checkout\\":\\"2
+  │ 027-09-27\\"}} · auth header absent · status 409, body
+  │  {\\"error\\":\\"Failed to create booking\\"}","API-02
+  │ 0 Firstname too short (Al): sent {\\"roomid\\":3,\\"fi
+  │ rstname\\":\\"Al\\",\\"lastname\\":\\"Gonzalez\\",\\"d
+  │ epositpaid\\":false,\\"email\\":\\"maria.gonzalez@exam
+  │ ple.com\\",\\"phone\\":\\"01234567890\\",\\"bookingdat
+  │ es\\":{\\"checkin\\":\\"2027-11-04\\",\\"checkout\\":\
+  │ \"2027-11-05\\"}} · auth header absent · status 400, b
+  │ ody {\\"errors\\":[\\"size must be between 3 and 18\\"
+  │ ]}"]'
+  └
+  GET http://localhost:3003/api/message [200 OK, 334B, 5ms]
+  ✓  [Fail] no booking messages from this run left in the inbox
+
+┌─────────────────────────┬──────────────────┬──────────────────┐
+│                         │         executed │           failed │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              iterations │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│                requests │               61 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│            test-scripts │               24 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│      prerequest-scripts │                5 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              assertions │               37 │                2 │
+├─────────────────────────┴──────────────────┴──────────────────┤
+│ total run duration: 641ms                                     │
+├───────────────────────────────────────────────────────────────┤
+│ total data received: 11.97kB (approx)                         │
+├───────────────────────────────────────────────────────────────┤
+│ average response time: 18ms [min: 5ms, max: 52ms, s.d.: 10ms] │
+└───────────────────────────────────────────────────────────────┘
+
+[31m  # [39m[31m failure        [39m[31m detail                                                                       [39m
+[90m    [39m[90m                [39m[90m                                                                              [39m
+ 1.  AssertionError  [Question] body uses the errors array (BUG-01)                               
+                     expected undefined to be an array                                            
+                     at assertion:2 in test-script                                                
+                     inside "10 Smoke / API-011 Duplicate booking A"                              
+[90m    [39m[90m                [39m[90m                                                                              [39m
+ 2.  AssertionError  [Fail] AC8: the message names the field (firstname)                          
+                     messages: size must be between 3 and 18: expected false to deeply equal true 
+                     at assertion:3 in test-script                                                
+                     inside "10 Smoke / API-020 Firstname too short (Al)"                         
