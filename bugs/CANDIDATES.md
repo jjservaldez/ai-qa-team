@@ -18,10 +18,10 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 | CAND-15 | High | The submit button isn't disabled after the first click: double POST, and an error shown after a booking that worked | TC-034 | Local 11-25 | Candidate |
 | CAND-16 |  | The booking summary says "1 nights" (wrong plural) for a 1-night stay | TC-006 | Local 11-26 | Candidate |
 | CAND-17 |  | Moving Check In past the current Check Out leaves Check Out before Check In, with no warning | TC-053 | Local 11-26 | Candidate · linked to BUG-02 |
-| CAND-18 |  | Availability lists a room that is already booked for part of the searched dates | API-007 | Local API 11-29 | Candidate · linked to BUG-01 |
-| CAND-19 |  | A booking without dates gets a 500, after 31 s | API-017 | Local API 11-29 | Candidate |
-| CAND-20 |  | The API accepts a booking with no email and no phone | API-025, API-026 | Local API 11-29 | Candidate |
-| CAND-21 |  | The API accepts a booking for a room that doesn't exist | API-027 | Local API 11-29 | Candidate |
+| CAND-18 | High | Availability lists a room that is already booked for part of the searched dates | API-007 | Local API 11-29 | Candidate · linked to BUG-01 |
+| CAND-19 | Low | A booking without dates gets a 500, after 31 s | API-017 | Local API 11-29 | Candidate |
+| CAND-20 | Medium | The API accepts a booking with no email and no phone | API-025, API-026 | Local API 11-29 | Candidate |
+| CAND-21 | Low | The API accepts a booking for a room that doesn't exist | API-027 | Local API 11-29 | Candidate |
 | CAND-22 | High | The admin inbox list can be read without logging in: guest names are exposed | API-057 | Local API 11-29 | Candidate (verdict Question: no AC; QA lead set High) |
 
 ---
