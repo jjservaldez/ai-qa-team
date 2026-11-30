@@ -1,4 +1,4 @@
-# Candidates (CAND-08 to CAND-21)
+# Candidates (CAND-08 to CAND-22)
 
 A candidate becomes a bug once it is reproduced and the expected behavior is backed by an AC or a PO decision. Every entry says which environment it was seen in.
 
@@ -22,6 +22,7 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 | CAND-19 |  | A booking without dates gets a 500, after 31 s | API-017 | Local API 11-29 | Candidate |
 | CAND-20 |  | The API accepts a booking with no email and no phone | API-025, API-026 | Local API 11-29 | Candidate |
 | CAND-21 |  | The API accepts a booking for a room that doesn't exist | API-027 | Local API 11-29 | Candidate |
+| CAND-22 | High | The admin inbox list can be read without logging in: guest names are exposed | API-057 | Local API 11-29 | Candidate (verdict Question: no AC; QA lead set High) |
 
 ---
 
@@ -90,7 +91,7 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 ## CAND-19 · A booking without dates gets a 500 after 31 s
 - **Local API, 11-29 (API-017):** `POST /api/booking` with valid guest data and no `bookingdates` → **500** `{"errors":["Failed to create booking"]}` after **31.2 s**. Nothing is stored.
 - Expected: a 400 with a message about the dates, at once (AC8, AC11).
-- **Local API, 11-29 (v3 run, API-043):** the booking service called directly answers **500 in 7 ms**. So the error starts in the booking service, and the 31 s come from the BFF retrying the call before it gives up.
+- **Local API, 11-29 (v3 run, API-043):** the booking service called directly answers **500 in 7 ms**. So the error starts in the booking service, and the 31 s are added at the BFF. The BFF's fetch helper retries failed calls, which is the likely cause; the service's access log would show it.
 
 ## CAND-20 · The API accepts a booking with no email and no phone
 - **Local API, 11-29 (API-025):** a booking without `email` and `phone` → **201**, stored (deleted right away by the test). With an empty body (API-026), the errors name Firstname and Lastname but not Email or Phone.
@@ -99,3 +100,8 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 ## CAND-21 · The API accepts a booking for a room that doesn't exist
 - **Local API, 11-29 (API-027):** `POST /api/booking` with `roomid` 999 → **201**, stored and listed under `roomid=999` (deleted right away by the test).
 - Expected (assumption, verdict Question): a 4xx saying the room doesn't exist.
+
+## CAND-22 · The admin inbox list can be read without logging in
+- **Local API, 11-29 (API-057, final run):** `GET /api/message` with no auth header → **200** and the full list: 61 messages with ids, guest names ("Maria Gonzalez", "José Gonzalez", ...), subjects and read state. The same list an admin sees.
+- The code agrees: neither the BFF route nor the message service checks a token for the list. Opening a single message (with email and phone) does need the token at the BFF (not tested without it yet).
+- **Expected (assumption, no AC):** the inbox is for the admin only. **Verdict:** Question, per the suite rule; severity High (QA lead), because it exposes guests' personal data to anyone.

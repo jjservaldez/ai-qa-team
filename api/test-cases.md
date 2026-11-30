@@ -1,11 +1,11 @@
-# API test cases (v3.1)
+# API test cases (v3.2)
 
 **Scope:** the booking flow's API, as the browser reaches it: the BFF at `{{baseUrl}}` = `http://localhost:3003/api`, on the **local copy** (commit `efe2deb`). A few "layer isolation" cases call the Java services directly, to show which layer a defect lives in. See [endpoint-map.md](endpoint-map.md).
-**Status:** v2 ran on 2026-11-29 (see `runs/api/`). v3 applies the QA lead's triage of that run's review.
+**Status:** v2, v3 and v3.1 ran on 2026-11-29 (see `runs/api/`). v3.2 applies the QA lead's triage of the final run's review.
 - v1 was reviewed in [`reviewer/results/api-test-cases-review-a.md`](../reviewer/results/api-test-cases-review-a.md).
 - v2 applies the QA lead's triage of that review.
 - v3 applies the triage of the first run's review, [`api-run-2026-11-29-review-a.md`](../reviewer/results/api-run-2026-11-29-review-a.md). See the change log at the end.
-- Hypotheses H-1 to H-6 come from reading the code. A case built on one is marked "(H-n)" and only counts as a finding after it runs.
+- Hypotheses H-1 to H-7 come from reading the code. A case built on one is marked "(H-n)" and only counts as a finding after it runs. Their results are in [endpoint-map.md](endpoint-map.md).
 
 ## Conventions
 
@@ -34,7 +34,10 @@ Request body template:
 Each expected result marks its parts:
 - **[AC]**: the part an acceptance criterion requires. A mismatch is **Fail**.
 - **[Conv]** and **[ACn, assumption]**: the part based on HTTP convention, or on a reading of an AC that the AC doesn't state. A mismatch is **Question**, and a Question still gets a ticket (L-33). A case can't override this with its own "is a Fail" (QA lead decision, 2026-11-29). The exception: **a 5xx answer to client input is always Fail**, because the server failed instead of rejecting the input.
-- **AC8 covers every field of the booking, including Check In and Check Out** (QA lead decision, 2026-11-29). A date error whose message doesn't name the date field is an AC8 Fail.
+- **AC8 covers every field of the booking, including Check In and Check Out** (QA lead decision, 2026-11-29). A date error whose message doesn't name the date field is an AC8 Fail. A format message that names the kind of value ("must be a well-formed email address") counts as naming the field (QA lead interpretation, API-023).
+- **A valid booking being accepted (any 2xx) is [AC9]**; a mismatch is Fail. **The exact 201 is [Conv]** (QA lead decision, 2026-11-29).
+- **Security and integrity checks that no AC covers** (no data without a token, a booking unchanged after an unauthorized PUT, inbox privacy) are **Question + ticket**, with the severity carrying the weight (QA lead decision, 2026-11-29).
+- **In the collection**, every check's name starts with the verdict its failure produces: `[Fail]`, `[Question]`, `[Blocked]` or `[Info]`. These tags are how this rule is applied; `verdicts.js` reads them.
 - A different 4xx from the one expected (409 instead of 400, 403 instead of 401) is **Question**, logged for the PO or devs, the same way as PO-7.
 
 ### Counting bookings
@@ -73,7 +76,8 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 | 1 | D+298 to D+304 | Anchor A (D+300 to D+302), API-006, API-007, API-011 to API-014, API-018 |
 | 2 | D+308 to D+316 | API-015, API-016, API-017, API-019 (each on its own nights) |
 | 2 | D+390 to D+449 | API-055 (race): round *i* books D+390+3*i* to D+392+3*i* |
-| 2 | D+394 to D+396 | API-041 (service, deleted at once) |
+| 1 | D+384 to D+386 | API-041 (service, deleted at once) |
+| 2 | D+320 to D+321 | API-056 (inbox check) |
 | 3 | D+398 to D+399 | API-042 (service) |
 | any | D+341 to D+342 | API-053 (`roomid` 0 and `"abc"`) |
 | 2 | D-10 to D-8 | API-019c (past dates) |
@@ -85,7 +89,7 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 
 | ID | Suite | Request | Expected | Ticket |
 |---|---|---|---|---|
-| API-001 | Smoke | `GET /room` | [Conv] 200. A list of rooms that includes rooms 1, 2 and 3, each with an id, a name, a type and a numeric price greater than 0. The exact field names are recorded on the first run, after checking Swagger; until then they are not part of the verdict. | — |
+| API-001 | Smoke | `GET /room` | [Conv] 200. A `rooms` list that includes rooms 1, 2 and 3, each with `roomid`, `roomName` (string), `type` (string) and `roomPrice` (number > 0). These fields are asserted. | — |
 | API-002 | Smoke | `GET /room/1` | [Conv] 200. Room 1, with the same name and price that API-001 saved to variables. If API-001's variables are missing, the result is Question. | — |
 | API-003 | Regression | `GET /room/999` | [Conv] 404. A **5xx is a Fail**. | CAND-14 (H-1) |
 
@@ -98,6 +102,7 @@ These cases run right after Setup, while the only booking is anchor A.
 | API-005 | Regression | `GET /room?checkin=D+380&checkout=D+382` | [Conv] 200, listing every room from Setup step S2. | — |
 | API-006 | Regression | `GET /room?checkin=D+299&checkout=D+303` (A is fully inside) | [AC10, assumption] 200. Room 1 is not listed; rooms 2 and 3 are. | — |
 | API-007 | Regression | `GET /room?checkin=D+301&checkout=D+304` (A overlaps the start) | [AC10, assumption] 200. Room 1 is not listed, because it can't be booked for those nights. | (H-2) |
+| API-009 | Regression | `GET /room?checkin=D+298&checkout=D+301` (A overlaps the end of the search) | [AC10, assumption] 200. Room 1 is not listed. | CAND-18 (H-2) |
 | API-008 | Regression | `GET /room?checkin=D+302&checkout=D+299` (reversed, over A) | [AC11, assumption] A 4xx with a message about the dates, **or** a 200 with an empty list. A 200 that lists rooms is a Question; the listed rooms show whether the range was ignored (all rooms) or swapped (room 1 missing). A **5xx** is a Fail. | BACKLOG #2 |
 
 ## Create a booking (room 1 and room 2)
@@ -117,7 +122,7 @@ Order: API-011, 012, 018, 013, 014 (conflict cases before the back-to-back cases
 | API-015 | Regression | Room 2, Check In D+311, Check Out D+309 (reversed) | [AC11] No booking is stored. [Conv] A 4xx whose message mentions Check In or Check Out. A generic message like "Failed to create booking" is a Question for clarity. A 409 instead of a 400 is a Question (PO-7). A **5xx** is a Fail. | BUG-02, PO-7 |
 | API-016 | Regression | Room 2, Check In = Check Out = D+313 (0 nights) | Same as API-015. | BUG-02 |
 | API-017 | Regression | Room 2, template without `bookingdates` | [AC11] No booking is stored. [Conv] 400 with a message about the dates. A 409 is a Question. A **5xx** is a Fail. | (H-4) |
-| API-019 | Regression | Room 2, three requests: Check In `2026-13-45`; Check In `abc`; dates in the past (D-10 to D-8) | Each result is reported on its own. For the invalid formats: [Conv] 400, nothing stored, and a **5xx** is a Fail. For the past dates: [assumption, no AC covers past dates] a rejection is expected; a 201 is a Question that links to CAND-08 (past dates are accepted in the UI), and the booking is deleted right away. | CAND-08 |
+| API-019 | Regression | Room 2, three requests (019a D+315–316, 019b D+317–318, 019c D-10 to D-8): Check In `2026-13-45`; Check In `abc`; dates in the past (D-10 to D-8) | Each result is reported on its own. For the invalid formats: [Conv] 400, nothing stored, and a **5xx** is a Fail. For the past dates: [assumption, no AC covers past dates] a rejection is expected; a 201 is a Question that links to CAND-08 (past dates are accepted in the UI), and the booking is deleted right away. | CAND-08 · PO-2 |
 
 ## Validation of guest details (room 3)
 
@@ -154,14 +159,14 @@ The admin password is the environment variable `adminPassword`. Its type is **se
 
 | ID | Suite | Request | Expected | Ticket |
 |---|---|---|---|---|
-| API-031 | Setup | `POST /auth/login`, body `{"username": "admin", "password": "{{adminPassword}}"}` | [Conv] 200, and a `token` cookie is set. If this fails, the run stops. | — |
+| API-031 | Setup | `POST /auth/login`, body `{"username": "admin", "password": "{{adminPassword}}"}` | [Conv] 200, with the token in the body (`{"token": ...}`). Later requests send it as a `Cookie: token=...` header set by the script. If this fails, the run stops. | — |
 | API-030 | Regression | `GET /booking?roomid=1` without a token | [Conv] 401 or 403, and no booking data in the body. | — |
 | API-032 | Regression | `POST /auth/login` with a wrong password | [Conv] 401 or 403, and no token cookie. | — |
 | API-033 | Regression | `GET /booking?roomid=1` with the token | [AC1] 200. A is listed with the dates sent, and so is every other room-1 booking this run actually created (tracked by id). | — |
 | API-035 | Regression | `DELETE /booking/{A's id}` without a token | [Conv] 401 or 403, and A is still in the admin list. Runs before 99 Cleanup. | — |
 | API-056 | Regression | `POST /booking` for room 2, D+320 to D+321, with a unique name, email and phone; then `GET /message` and `GET /message/{id}` with the token; then delete the message | [Fail] 201. [Question, PO-9] A message for this booking is in the admin inbox and carries the email and phone that were sent. | PO-9 |
-| API-057 | Regression | `GET /message` without a token | [Question, assumption: the admin inbox is private] 401 or 403. The note records whether guest names are listed. | (H-7) |
-| API-036 | Regression | `GET /report/room/1` | [Conv] 200. The `report` list has an entry with `start` D+300 and `end` D+302 (A's nights). | — |
+| API-057 | Regression | `GET /message` without a token | [Question, assumption: the admin inbox is private] 401 or 403. The note records whether guest names are listed and that no auth header was sent. | CAND-22 (H-7) |
+| API-036 | Regression | `GET /report/room/1` | [Conv] 200. The `report` list has an entry with `start` exactly D+300 and `end` exactly D+302 (A's stay). | — |
 | API-054 | Regression | `GET /booking/{A's id}`, and a `PUT` that changes A's lastname to `Changed`, both without a token | [Conv] 401 or 403 for both. [Fail] A's lastname is still `Gonzalez`. | — |
 
 ## Run outside the collection
@@ -237,3 +242,14 @@ These cases don't pass or fail. They record which layer produced a result.
 - The per-case check that stored email and phone match was removed. The booking record doesn't hold them, so the check produced the same Question in nine cases.
 - API-056 checks where contact details actually go (the admin inbox), and API-057 checks that the inbox list isn't public (H-7).
 - PO-9 asks whether bookings should keep contact details.
+
+**v3.2 (2026-11-29), triage of the final run's review:**
+- Decisions: accepted = any 2xx is [AC9] and the exact 201 is [Conv]; security and integrity checks without an AC are Question + ticket; API-023's format message counts as naming the field; the `[Fail]`/`[Question]`/`[Blocked]`/`[Info]` tags are part of the rule.
+- **Inbox hygiene:** Setup records the highest message id (S4); 99 Cleanup deletes the booking messages the run created and checks none are left; race.js does the same; `scripts/clean-inbox.js` removes the backlog from earlier runs once.
+- API-013/014 and API-056 compare the stored booking; API-056 takes a snapshot.
+- The date cases assert exactly one message.
+- API-019b and API-041 get their own nights; API-052 follows decision A fully.
+- New **API-009**: availability overlapping the *start* of A (the other side of H-2).
+- Service calls and the race log the body sent; every case logs whether an auth header was sent.
+- The race uses the same run date as the collection, logs ids and which request got the 201, counts across every room and checks nothing is left.
+- Run reports get a Ticket column.

@@ -10,6 +10,7 @@ API tests for the booking flow of the local copy of restful-booker-platform (com
 | [local.postman_environment.json](local.postman_environment.json) | The `local` environment. `adminPassword` is empty on purpose |
 | [scripts/verdicts.js](scripts/verdicts.js) | Turns a Newman JSON report into a verdict table |
 | [scripts/race.js](scripts/race.js) | API-055: two identical bookings at the same time, 20 rounds with timings |
+| [scripts/clean-inbox.js](scripts/clean-inbox.js) | One-time removal of booking messages that earlier runs left in the admin inbox |
 
 ## How a test name says what a failure means
 

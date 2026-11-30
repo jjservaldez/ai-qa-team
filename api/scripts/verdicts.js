@@ -19,6 +19,17 @@ const run = report.run;
 
 // Newman lists every pm.sendRequest made by a script as another execution of the same item.
 // The first execution of an item is its own request; checks are collected from all of them.
+// Ticket per case, from each request's description ("Ticket: ...") in the collection the report embeds.
+const tickets = {};
+(function walk(items) {
+  for (const it of items || []) {
+    if (it.item) walk(it.item);
+    const d = it.request && it.request.description;
+    const text = typeof d === 'string' ? d : (d && d.content) || '';
+    const m = text.match(/Ticket:\s*(.+)/);
+    if (m) tickets[it.id] = m[1].trim();
+  }
+})((report.collection || {}).item);
 const groups = new Map();
 for (const ex of run.executions) {
   const id = ex.item.id || ex.item.name;
@@ -42,6 +53,7 @@ for (const list of groups.values()) {
   if (failed.some(a => a.startsWith('[Blocked]')) || scriptErrors.length) verdict = 'Blocked';
   const row = {
     name,
+    ticket: tickets[main.item.id] || '',
     verdict,
     status: code || (main.requestError ? 'no response' : ''),
     ms,
@@ -67,10 +79,10 @@ out.push('');
 const gated = finalRows.filter(r => r.verdict !== 'Info');
 out.push(`**Gate: ${gated.every(r => r.verdict === 'Pass') ? 'GREEN' : 'RED'}** (green only if every case is Pass; QA lead decision 2026-11-29).`);
 out.push('');
-out.push('| Case | Verdict | Status | Time (ms) | Failed checks |');
-out.push('|---|---|---|---|---|');
+out.push('| Case | Verdict | Ticket | Status | Time (ms) | Failed checks |');
+out.push('|---|---|---|---|---|---|');
 for (const r of finalRows) {
-  out.push(`| ${r.name} | ${r.verdict} | ${r.status} | ${r.ms} | ${r.failed.join('<br>').replace(/\|/g, '\\|') || '—'} |`);
+  out.push(`| ${r.name} | ${r.verdict} | ${r.ticket || '—'} | ${r.status} | ${r.ms} | ${r.failed.join('<br>').replace(/\|/g, '\\|') || '—'} |`);
 }
 out.push('');
 out.push('## Setup and cleanup');
