@@ -89,8 +89,8 @@ Every suite runs as **00 Setup → suite folder → 99 Cleanup**.
 
 | ID | Suite | Request | Expected | Ticket |
 |---|---|---|---|---|
-| API-001 | Smoke | `GET /room` | [Conv] 200. A `rooms` list that includes rooms 1, 2 and 3, each with `roomid`, `roomName` (string), `type` (string) and `roomPrice` (number > 0). These fields are asserted. | — |
-| API-002 | Smoke | `GET /room/1` | [Conv] 200. Room 1, with the same name and price that API-001 saved to variables. If API-001's variables are missing, the result is Question. | — |
+| API-001 | Smoke | `GET /room` | [Conv] 200. A `rooms` list that includes rooms 1, 2 and 3, each with `roomid`, `roomName` (string), `type` (string) and `roomPrice` (number > 0). These fields are asserted. A **5xx** is a Fail. The response is logged. | none |
+| API-002 | Smoke | `GET /room/1` | [Conv] 200. Room 1, with the same name and price that API-001 saved to variables. If API-001's variables are missing, the result is Question. A **5xx** is a Fail. The response is logged. | none |
 | API-003 | Regression | `GET /room/999` | [Conv] 404. A **5xx is a Fail**. | CAND-14 (H-1) |
 
 ## Availability
@@ -113,8 +113,8 @@ Order: API-011, 012, 018, 013, 014 (conflict cases before the back-to-back cases
 
 | ID | Suite | Request | Expected | Ticket |
 |---|---|---|---|---|
-| API-010 | Smoke | `POST /booking`: template, room 1, D+300 to D+302 | [Conv] 201. [AC1] The body echoes `roomid`, `firstname`, `lastname`, `checkin` and `checkout` exactly as sent. The admin list shows exactly one booking for those nights. Whether the body includes a `bookingid` is recorded. | — |
-| API-011 | Smoke | The same request again | [AC10] The admin list still shows exactly one booking for D+300 to D+302. [Conv] 409. The body shape is recorded; if it isn't the `errors` array that validation errors use, that is logged against BUG-01 as Question. | BUG-01 |
+| API-010 | Smoke | `POST /booking`: template, room 1, D+300 to D+302 | [Conv] 201. [AC1] The body echoes `roomid`, `firstname`, `lastname`, `checkin` and `checkout` exactly as sent. The admin list shows exactly one booking for those nights. Whether the body includes a `bookingid` is recorded. | none |
+| API-011 | Smoke | The same request again | **Precondition:** A (from API-010) is in room 1's admin list, or the case is **Blocked**. [AC10] The admin list still shows exactly one booking for D+300 to D+302, and it is A (same id). [Conv] 409. The body shape is recorded; if it isn't the `errors` array that validation errors use, that is logged against BUG-01 as Question. | BUG-01 |
 | API-012 | Regression | Room 1, D+301 to D+303 (partial overlap) | [AC10] No booking is stored for those nights. [Conv] 409. | — |
 | API-018 | Regression | Room 1, D+299 to D+303 (encloses A) | [AC10] No booking is stored. [Conv] 409. | — |
 | API-013 | Regression | Room 1, D+302 to D+304 (starts on A's Check Out day) | **Precondition:** the admin list shows A. If it doesn't, the result is **Blocked**. [AC10, assumption: back-to-back is allowed] 201, with exactly one new booking for those nights. A 409 is a Question. | TC-015 parity |
@@ -161,7 +161,7 @@ The admin password is the environment variable `adminPassword`. Its type is **se
 |---|---|---|---|---|
 | API-031 | Setup | `POST /auth/login`, body `{"username": "admin", "password": "{{adminPassword}}"}` | [Conv] 200, with the token in the body (`{"token": ...}`). Later requests send it as a `Cookie: token=...` header set by the script. If this fails, the run stops. | — |
 | API-030 | Regression | `GET /booking?roomid=1` without a token | [Conv] 401 or 403, and no booking data in the body. | — |
-| API-032 | Regression | `POST /auth/login` with a wrong password | [Conv] 401 or 403, and no token cookie. | — |
+| API-032 | Regression | `POST /auth/login` with a wrong credential | [Conv] 401 or 403, and no token cookie. | — |
 | API-033 | Regression | `GET /booking?roomid=1` with the token | [AC1] 200. A is listed with the dates sent, and so is every other room-1 booking this run actually created (tracked by id). | — |
 | API-035 | Regression | `DELETE /booking/{A's id}` without a token | [Conv] 401 or 403, and A is still in the admin list. Runs before 99 Cleanup. | — |
 | API-056 | Regression | `POST /booking` for room 2, D+320 to D+321, with a unique name, email and phone; then `GET /message` and `GET /message/{id}` with the token; then delete the message | [Fail] 201. [Question, PO-9] A message for this booking is in the admin inbox and carries the email and phone that were sent. | PO-9 |
@@ -259,3 +259,11 @@ These cases don't pass or fail. They record which layer produced a result.
 - API-041's row now matches the window map and the collection (room 1, D+384 to D+386).
 - The collection generator is in the repo: `python3 api/generator/gen.py` writes the collection and the environment.
 - `verdicts.js` reports a case as **Blocked** when no check besides `[Status]` ran.
+
+**v3.4 (2026-11-29), triage of the review of Smoke run 2026-11-29-2146:**
+- **Newman and `race.js` are run by the QA lead** (Claude Code blocks an agent from running a command that carries the password). The CLI log starts with the command (password as a variable name), the run date D, the app commit read with git at run time and the collection hash. `verdicts.js` prints D.
+- API-001 and API-002 log their response and auth-header presence (`L.record()`) and assert no 5xx.
+- API-011: precondition "A is in room 1" (Blocked otherwise), and the AC10 check now asserts that A is still the only booking for D+300 to D+302.
+- S4 asserts the inbox baseline is a number; every cleanup DELETE asserts 202, named by id.
+- Every API case without a ticket says `Ticket: none`.
+- Step S1 and API-032 renamed so that no request name contains the local admin credential; a case-sensitive search for it in a log now means a real leak.

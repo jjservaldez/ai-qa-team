@@ -49,7 +49,10 @@ var L = {
         var n = t.length;
         if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }
         t.forEach(function (b) {
-          L.del(b.bookingid, function () { removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } } });
+          L.del(b.bookingid, function (e2, r2) {
+            pm.test('[Blocked] cleanup: DELETE booking ' + b.bookingid + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });
+            removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } }
+          });
         });
       });
     });
@@ -118,7 +121,10 @@ var L = {
       if (!list.length) { cb(0); return; }
       var k = 0;
       list.forEach(function (m) {
-        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function () { k += 1; if (k === list.length) { cb(list.length); } });
+        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e2, r2) {
+          pm.test('[Blocked] cleanup: DELETE message ' + m.id + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });
+          k += 1; if (k === list.length) { cb(list.length); }
+        });
       });
     });
   },

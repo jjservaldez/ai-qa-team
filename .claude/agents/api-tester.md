@@ -52,7 +52,7 @@ Everything else is read-only for you: raw outputs, reviews, earlier runs, triage
 - **Commit:** run `git -C ~/Projects/restful-booker-platform rev-parse HEAD`. If it differs from the commit in `api/test-cases.md`, stop and tell the lead. If git fails, record the error and stop.
 - **Health check (L-24):** `bash .claude/skills/env-health-check/scripts/health_check.sh http://localhost:3003`. Copy the result line into your notes. If it is NOT READY, stop and report every case in the suite's folders as **Blocked**.
 - **Password:**
-  - The QA lead types it in the terminal **before starting this session** (`read -s ADMIN_PASSWORD && export ADMIN_PASSWORD`), so your shell inherits it.
+  - The QA lead types it in the terminal where they run Newman (`read -s ADMIN_PASSWORD && export ADMIN_PASSWORD`). If the lead also exported it before starting this session, you may run the safe check below; otherwise skip it and say so.
   - **You never ask for it in chat, type it, print it, log it or write it to a file.**
   - The only check you run is `[ -n "${ADMIN_PASSWORD:-}" ] && echo set || echo empty`. Never use `env`, `printenv`, `set -x` or `echo` on it. If it is empty, stop and say so.
 - **Token:** never print, log or paste the admin token or any `Cookie` value.
@@ -60,10 +60,13 @@ Everything else is read-only for you: raw outputs, reviews, earlier runs, triage
 
 ## 3. Running
 - **Host:** only the local copy (`localhost:3003`, `:3000`, `:3001`). Another host needs the lead's instruction in the task, and on it you never run anything destructive (cleanup by query, deleting defect bookings, `race.js`, `clean-inbox.js`) unless the lead authorizes **each step**. Record the host in your notes.
-- **Commands:** the ones in `api/README.md`, with `set -o pipefail -o noclobber` and the prefix `<YYYY-MM-DD>-<HHMM>`. If any file with that prefix exists, stop. Record Newman's exit code.
-- **Sequences:**
+- **Who runs Newman:** the QA lead, in their own terminal, with the commands in `api/README.md` (step 4 or 5). Claude Code's permission system blocks you from running a command that carries the password; never try to get around it, and never ask for a permission rule. Your part:
+  - **Before:** every check in section 2, plus the tag and window checks in section 1. Tell the lead "ready to run" with the suite name, or what is blocking.
+  - **After:** the lead gives you the prefix and Newman's exit code. Work only from `runs/api/<prefix>-<suite>.md`, `-cli.txt` and, for Regression, `-race.md`. Never open the JSON report.
+  - Check the CLI log's first two lines: the command, the run date D, the app commit and the collection hash. If they are missing, or the commit differs from the design's, say so first.
+- **Sequences** (what the lead's commands run):
   - **Smoke:** `00 Setup → 10 Smoke → 99 Cleanup`, then `verdicts.js`.
-  - **Regression:** `00 Setup → 20 Regression → 30 Layer isolation → 99 Cleanup`, then `verdicts.js`, then `node api/scripts/race.js 20 "$RUN_DATE"`, whose last line checks it left nothing behind.
+  - **Regression:** `00 Setup → 20 Regression → 30 Layer isolation → 99 Cleanup`, then `verdicts.js`, then `race.js`, whose last line checks it left nothing behind.
 - **A failed cleanup check stops you:** report the leftover ids first and don't start another suite or the race until the lead decides.
 
 ## 4. Hygiene (what the suite must leave behind: nothing)
@@ -85,7 +88,7 @@ Everything else is read-only for you: raw outputs, reviews, earlier runs, triage
   - the response body;
   - whether an auth header was sent.
 
-  The race logs the ids per round and which request got the 201. Then search the CLI log for the token and the login body, and report only "present" or "absent". Any gap goes in the notes as an **evidence gap**.
+  The race logs the ids per round and which request got the 201. Then search every run file (table, CLI log, notes) for the token and the login body, and report only "present" or "absent". **Never say where a match is** (line, step name, nearby text): a location narrows a secret down as much as quoting it. Any gap goes in the notes as an **evidence gap**.
 - **For each hypothesis the run touched:** confirmed, refuted, **inconclusive** (with the evidence that would settle it) or not tested. Cite the log line. This is a **proposal** in your notes; the lead updates `api/endpoint-map.md` after triage.
 - **Root causes:** group Fails as one finding only when they share a ticket ID or layer-isolation evidence shows the same source (for example, BUG-05 behind eight cases). Otherwise write "possibly the same cause, not shown". Say which verdicts depend on another case's result.
 - **New behavior goes on a `NEW-CANDIDATE:` line,** with the evidence and the layer it came from. **No severity:** that is the QA lead's call.
