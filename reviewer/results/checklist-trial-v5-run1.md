@@ -47,4 +47,23 @@
 
 A single pass now finds fewer comments (10 and 14, against 21 in the original pass and 19 in v5 run 2). Two passes of the same input differ a lot (only 6 findings in common), so one pass can't tell whether the drop comes from the move to a checklist or from normal variation. What is clear: **one pass misses findings; two passes recover most of them.** The comparison in `comparison-across-versions.md` used one pass per run, so its counts carry this variation too.
 
-**Next step, open:** a control pass with the original definition (from git, `088f459`) on the same day and model would separate the two causes.
+## Control: the original definition, same day and model
+
+`v5-run1-review-control-original.md`. The registered reviewer couldn't be switched back to its original text inside this session (the session keeps the definition it loaded), so the control ran as a general-purpose agent with the original definition pasted word for word, Read only, the same three inputs. It is close to the original setup, not identical.
+
+| Review | Comments | Blocker | Major | Minor | Original findings found again |
+|---|---|---|---|---|---|
+| Control, original text | 15 | 0 | 5 | 10 | 11 of 21 (7 directly; #1 and #3 as suite-level findings; #10 and #14 in a related comment) |
+| Checklist, pass a | 10 | 0 | 5 | 5 | 10 of 21 |
+| Checklist, pass b | 14 | 0 | 5 | 9 | 13 of 21 |
+
+The control also missed the TC-036 contradiction (#16) and the silent booking in TC-037 (#17), both majors, and found its own new ones (the CORS preflight in the booking-request rule, TC-004 as a near-duplicate of TC-009, AC10 overlap shapes).
+
+## Conclusion
+
+**The checklist is not what lowered the counts.** The original text, run today, gives 15 comments and finds 11 of the 21, in the same range as the two checklist passes (10 and 14; 10 and 13 found again). What changed is the sample: one pass of this reviewer finds about half of what several passes find together.
+
+**Consequences:**
+- Keep `ui-test-cases` v1 as it is.
+- Two passes per deliverable when the result matters (a Designer version, a run that decides a gate), and the QA lead triages the union.
+- The single-pass counts in `comparison-across-versions.md` carry this variation; read differences under ~10 comments as noise.
