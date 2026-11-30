@@ -4,6 +4,8 @@ A second AI agent that reviews the test cases produced by the generator, before 
 
 The reviewer comments; it doesn't fix or decide. The QA lead accepts or rejects each comment.
 
+Since 2026-11-29 it reviews more than test cases (runs, API designs and runs, agent definitions). **What to check comes from a checklist** in [checklists/](checklists/README.md); the agent keeps only the rules every review shares. The test-case checklist is the original text, so the comparison across Designer versions below still holds.
+
 ## Why it exists
 
 A single model reviewing its own output shares its own blind spots. In the v1 evaluation, a first human review scored 40/40 and a second, targeted peer review still found 11 problems (duplicates, ambiguous steps, weak oracles). The reviewer agent makes that targeted second pass systematic, and it is measured against the human reviews to see how much of it can be trusted.
@@ -31,6 +33,7 @@ Use the peer-reviewer agent to review these test cases:
 - Test cases: runs/v1-run1.md
 - Acceptance criteria: reviewer/inputs/story-and-acs.md
 - UI map: reviewer/inputs/ui-map.md
+- Checklist: reviewer/checklists/ui-test-cases.md
 Save its full output, unedited, to reviewer/results/v1-run1-review-a.md
 ```
 
