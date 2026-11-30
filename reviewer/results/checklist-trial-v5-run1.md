@@ -67,3 +67,5 @@ The control also missed the TC-036 contradiction (#16) and the silent booking in
 - Keep `ui-test-cases` v1 as it is.
 - Two passes per deliverable when the result matters (a Designer version, a run that decides a gate), and the QA lead triages the union.
 - The single-pass counts in `comparison-across-versions.md` carry this variation; read differences under ~10 comments as noise.
+
+**How the reviews were saved:** each review file is the subagent's hand-back text with only the harness's two-space indent removed. The subagent transcripts are not kept in this environment, so a byte-for-byte check against them (L-36) was not possible.
