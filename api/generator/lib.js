@@ -11,7 +11,15 @@ var L = {
     if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }
     return b;
   },
-  setBody: function (obj) { pm.variables.set('reqBody', JSON.stringify(obj)); },
+  setBody: function (obj) {
+    pm.variables.set('reqBody', JSON.stringify(obj));
+    // Guest names this run sent, so cleanup deletes only this run's inbox messages.
+    if (obj && (obj.firstname !== undefined || obj.lastname !== undefined)) {
+      var names = JSON.parse(pm.collectionVariables.get('runNames') || '[]');
+      var n = String(obj.firstname || '') + ' ' + String(obj.lastname || '');
+      if (names.indexOf(n) < 0) { names.push(n); pm.collectionVariables.set('runNames', JSON.stringify(names)); }
+    }
+  },
   url: function (p) { return pm.environment.get('baseUrl') + p; },
   auth: function () { return 'token=' + pm.collectionVariables.get('token'); },
   list: function (room, cb) {
@@ -62,7 +70,8 @@ var L = {
   snapshot: function (key, cb) {
     var rooms = L.rooms(), pending = rooms.length, all = [];
     rooms.forEach(function (room) {
-      L.list(room, function (e, arr) {
+      L.list(room, function (e, arr, res) {
+        console.log('snapshot ' + (key || 'after') + ' · room ' + room + ': status ' + (res ? res.code : 'none') + ', ids [' + arr.map(function (b) { return b.bookingid; }).join(',') + ']');
         arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });
         pending -= 1;
         if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }
@@ -72,7 +81,11 @@ var L = {
   // New bookings since the pre-request snapshot.
   created: function (cb) {
     var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');
-    L.snapshot(null, function (all) { cb(all.filter(function (x) { return before.indexOf(x.id) < 0; })); });
+    L.snapshot(null, function (all) {
+      var news = all.filter(function (x) { return before.indexOf(x.id) < 0; });
+      L.note('new booking ids after the request: [' + news.map(function (x) { return x.id; }).join(',') + ']');
+      cb(news);
+    });
   },
   known: function (id, room) {
     var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');
@@ -116,8 +129,16 @@ var L = {
     var base = Number(pm.collectionVariables.get('msgBaseline') || '0');
     L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });
   },
+  // New booking messages whose guest name this run sent (setBody records the names).
+  runMessages: function (cb) {
+    var names = JSON.parse(pm.collectionVariables.get('runNames') || '[]');
+    L.newBookingMessages(function (list) { cb(list.filter(function (m) { return names.indexOf(m.name) >= 0; }), list); });
+  },
   cleanMessages: function (cb) {
-    L.newBookingMessages(function (list) {
+    L.runMessages(function (list, allNew) {
+      var others = allNew.filter(function (m) { return list.indexOf(m) < 0; });
+      if (others.length) { console.log('new booking messages NOT from this run, listed and kept: ids [' + others.map(function (m) { return m.id; }).join(',') + ']'); }
+      list.forEach(function (m) { console.log('deleting message ' + m.id + ' (guest ' + m.name + ', from this run)'); });
       if (!list.length) { cb(0); return; }
       var k = 0;
       list.forEach(function (m) {

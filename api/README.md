@@ -43,7 +43,7 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
 4. Run Smoke. The first command writes the run header (command, run date, app commit, collection hash) at the top of the CLI log; the password variable is written as its name, never its value:
    ```bash
    { echo "Command: npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword=\"\$ADMIN_PASSWORD\" --folder \"00 Setup\" --folder \"10 Smoke\" --folder \"99 Cleanup\""
-     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -c1-12)"
+     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Host: http://localhost:3003/api · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -d' ' -f1)"
    } > runs/api/$PREFIX-smoke-cli.txt
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
@@ -55,7 +55,7 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
 5. Run Regression (then the race, with the same run date):
    ```bash
    { echo "Command: npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json --env-var adminPassword=\"\$ADMIN_PASSWORD\" --folder \"00 Setup\" --folder \"20 Regression\" --folder \"30 Layer isolation\" --folder \"99 Cleanup\""
-     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -c1-12)"
+     echo "Run date D: $RUN_DATE · App commit (git, now): $(git -C ~/Projects/restful-booker-platform rev-parse HEAD) · Host: http://localhost:3003/api · Collection sha256: $(shasum -a 256 api/shady-meadows-api.postman_collection.json | cut -d' ' -f1)"
    } > runs/api/$PREFIX-regression-cli.txt
    npx -y newman@6 run api/shady-meadows-api.postman_collection.json -e api/local.postman_environment.json \
      --env-var adminPassword="$ADMIN_PASSWORD" \
@@ -67,6 +67,8 @@ The JSON reports store every request body, including the login, so `runs/api/*.j
    ```
    `noclobber` makes `>` stop if the file already exists. `tee -a` and Newman's JSON export don't follow it, which is why step 3 checks that the prefix is new. With `pipefail`, the exit line is Newman's code, not `tee`'s.
 6. Give the API Tester the prefix and the exit code. It writes `runs/api/<prefix>-notes.md`.
+
+**Order of a run:** ask the API Tester for its pre-run checks first and wait for "ready to run"; then run steps 3 to 5; then step 6.
 
 **Searching a log for the password:** search case-sensitively for the exact value. Since v3.4 no request name contains it, so a match means a real leak. (The environment variable is called `adminPassword`, and the login body's field name is part of the API; neither is ever logged.)
 

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "21ed0592-053d-5c76-8e69-2da822387935",
     "name": "Shady Meadows API",
-    "description": "API tests for the booking flow of restful-booker-platform (local copy, commit efe2deb), part of the ai-qa-team portfolio. Test design: api/test-cases.md (v2). Test names start with the verdict a failure means: [Fail], [Question], [Blocked] or [Info]. Run with Newman: see api/README.md.",
+    "description": "API tests for the booking flow of restful-booker-platform (local copy, commit efe2deb), part of the ai-qa-team portfolio. Test design: api/test-cases.md (v3.5). Test names start with the verdict a failure means: [Fail], [Question], [Blocked] or [Info]. Run with Newman: see api/README.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -29,6 +29,7 @@
                   "var now = new Date();",
                   "var pad = function (x) { return (x < 10 ? '0' : '') + x; };",
                   "pm.collectionVariables.set('runDate', now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()));",
+                  "pm.collectionVariables.set('runNames', '[]');",
                   "pm.collectionVariables.set('notes', '[]');",
                   "if (!pm.environment.get('adminPassword')) {",
                   "  console.log('STOP: adminPassword is empty. Set it (type secret) in the local environment.');",
@@ -385,6 +386,8 @@
                   "",
                   "L.timing(); L.record(); L.no5xx();",
                   "pm.test('[Blocked] anchor A exists (created by API-010)', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });",
+                  "L.note('anchor A id compared: ' + (pm.collectionVariables.get('anchorId') || 'none'));",
+                  "pm.test('[Fail] AC10: rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "L.list(1, function (e, arr) {",
                   "  var a = arr.filter(function (b) { return L.match(b, 300, 302); });",
                   "  pm.test('[Fail] AC10: room 1 still has exactly one booking for D+300 to D+302, and it is A', function () {",
@@ -451,6 +454,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -824,15 +828,16 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "    L.timing(); L.record(); L.no5xx();",
-                  "    pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
-                  "L.created(function (news) {",
-                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
-                  "  if (news.length) {",
-                  "    news.forEach(function (x) { L.del(x.id); });",
-                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
-                  "  }",
-                  "});"
+                  "        L.timing(); L.record(); L.no5xx();",
+                  "        pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
+                  "pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
                 ]
               }
             }
@@ -880,15 +885,16 @@
                 "exec": [
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
-                  "    L.timing(); L.record(); L.no5xx();",
-                  "    pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
-                  "L.created(function (news) {",
-                  "  pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
-                  "  if (news.length) {",
-                  "    news.forEach(function (x) { L.del(x.id); });",
-                  "    L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
-                  "  }",
-                  "});"
+                  "        L.timing(); L.record(); L.no5xx();",
+                  "        pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
+                  "pm.test('[Question] 409', function () { pm.expect(pm.response.code).to.eql(409); });",
+                  "    L.created(function (news) {",
+                  "      pm.test('[Fail] nothing stored (no new booking in any room)', function () { pm.expect(news.length, 'new ids ' + news.map(function (x) { return x.id; })).to.eql(0); });",
+                  "      if (news.length) {",
+                  "        news.forEach(function (x) { L.del(x.id); });",
+                  "        L.note('a defect created ' + news.length + ' booking(s) (ids ' + news.map(function (x) { return x.id; }) + '); deleted right away');",
+                  "      }",
+                  "    });"
                 ]
               }
             }
@@ -1077,6 +1083,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var txt = L.errorsText().toLowerCase();",
                   "pm.test('[Question] status 400 (409 is a Question, PO-7)', function () { pm.expect(pm.response.code).to.eql(400); });",
@@ -1140,6 +1147,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var txt = L.errorsText().toLowerCase();",
                   "pm.test('[Question] status 400 (409 is a Question, PO-7)', function () { pm.expect(pm.response.code).to.eql(400); });",
@@ -1450,6 +1458,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1514,6 +1523,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1578,6 +1588,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1642,6 +1653,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1706,6 +1718,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1770,6 +1783,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "    L.timing(); L.record(); L.no5xx();",
+                  "    pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var errs = L.errorsList() || [];",
                   "var txt = errs.join(' | ').toLowerCase();",
@@ -1834,6 +1848,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "        L.timing(); L.record(); L.no5xx();",
+                  "        pm.test('[Fail] rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });",
                   "",
                   "var txt = (L.errorsList() || []).join(' | ').toLowerCase();",
                   "pm.test('[Fail] AC6/AC7: rejected (email and phone are required; CAND-20)', function () { pm.expect(pm.response.code).to.be.within(400, 499); });",
@@ -3143,7 +3158,7 @@
                   "eval(pm.collectionVariables.get('lib'));",
                   "",
                   "L.cleanup(L.rooms(), function (n) { console.log('cleanup after the run removed ' + n + ' booking(s)'); });",
-                  "L.cleanMessages(function (n) { console.log('cleanup removed ' + n + ' booking message(s) this run created in the admin inbox'); });"
+                  "L.cleanMessages(function (n) { console.log('cleanup removed ' + n + ' booking message(s) this run created in the admin inbox (matched by guest name)'); });"
                 ]
               }
             }
@@ -3173,7 +3188,7 @@
                   "    if (!pending) {",
                   "      pm.test('[Fail] no bookings left in D-15..D-1 or D+290..D+450', function () { pm.expect(left).to.eql(0); });",
                   "      console.log('NOTES ' + pm.collectionVariables.get('notes'));",
-                  "      L.newBookingMessages(function (msgs) {",
+                  "      L.runMessages(function (msgs) {",
                   "        pm.test('[Fail] no booking messages from this run left in the inbox', function () { pm.expect(msgs.length).to.eql(0); });",
                   "      });",
                   "    }",
@@ -3202,7 +3217,7 @@
   "variable": [
     {
       "key": "lib",
-      "value": "var L = {\n  d: function (n) {\n    var b = new Date(pm.collectionVariables.get('runDate') + 'T00:00:00Z');\n    b.setUTCDate(b.getUTCDate() + n);\n    return b.toISOString().slice(0, 10);\n  },\n  body: function (room, ci, co, over) {\n    var b = { roomid: room, firstname: 'Maria', lastname: 'Gonzalez', depositpaid: false,\n      email: 'maria.gonzalez@example.com', phone: '01234567890',\n      bookingdates: { checkin: L.d(ci), checkout: L.d(co) } };\n    if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }\n    return b;\n  },\n  setBody: function (obj) { pm.variables.set('reqBody', JSON.stringify(obj)); },\n  url: function (p) { return pm.environment.get('baseUrl') + p; },\n  auth: function () { return 'token=' + pm.collectionVariables.get('token'); },\n  list: function (room, cb) {\n    pm.sendRequest({ url: L.url('/booking?roomid=' + room), method: 'GET', header: { Cookie: L.auth() } }, function (err, res) {\n      var arr = [];\n      try { arr = res.json().bookings || []; } catch (e) { arr = []; }\n      cb(err, arr, res);\n    });\n  },\n  match: function (b, ci, co) { var bd = b.bookingdates || {}; return bd.checkin === L.d(ci) && bd.checkout === L.d(co); },\n  inWindow: function (b, from, to) {\n    var bd = b.bookingdates || {}, lo = L.d(from), hi = L.d(to);\n    return (bd.checkin >= lo && bd.checkin <= hi) || (bd.checkout >= lo && bd.checkout <= hi);\n  },\n  del: function (id, cb) {\n    pm.sendRequest({ url: L.url('/booking/' + id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e, r) { if (cb) { cb(e, r); } });\n  },\n  count: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) { cb(arr.filter(function (b) { return L.match(b, ci, co); }).length, arr); });\n  },\n  purge: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) {\n      var t = arr.filter(function (b) { return L.match(b, ci, co); });\n      if (!t.length) { if (cb) { cb(0); } return; }\n      var k = 0;\n      t.forEach(function (b) { L.del(b.bookingid, function () { k += 1; if (k === t.length && cb) { cb(t.length); } }); });\n    });\n  },\n  cleanup: function (rooms, cb) {\n    var pending = rooms.length, removed = 0;\n    if (!pending) { cb(0); return; }\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        var t = arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); });\n        var n = t.length;\n        if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }\n        t.forEach(function (b) {\n          L.del(b.bookingid, function (e2, r2) {\n            pm.test('[Blocked] cleanup: DELETE booking ' + b.bookingid + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n            removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } }\n          });\n        });\n      });\n    });\n  },\n  rooms: function () { var r = JSON.parse(pm.collectionVariables.get('roomIds') || '[1,2,3]'); [0, 999].forEach(function (x) { if (r.indexOf(x) < 0) { r.push(x); } }); return r; },\n  // Snapshot of every booking id in every room (plus 0 and 999), for \"nothing stored\" checks that don't depend on dates.\n  snapshot: function (key, cb) {\n    var rooms = L.rooms(), pending = rooms.length, all = [];\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });\n        pending -= 1;\n        if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }\n      });\n    });\n  },\n  // New bookings since the pre-request snapshot.\n  created: function (cb) {\n    var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');\n    L.snapshot(null, function (all) { cb(all.filter(function (x) { return before.indexOf(x.id) < 0; })); });\n  },\n  known: function (id, room) {\n    var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');\n    if (!k.some(function (x) { return x.id === id; })) { k.push({ id: id, room: room }); }\n    pm.collectionVariables.set('knownIds', JSON.stringify(k));\n  },\n  note: function (msg) {\n    var n = JSON.parse(pm.collectionVariables.get('notes') || '[]');\n    n.push(pm.info.requestName + ': ' + msg);\n    pm.collectionVariables.set('notes', JSON.stringify(n));\n    console.log('NOTE ' + pm.info.requestName + ': ' + msg);\n  },\n  timing: function () { if (pm.response.responseTime > 2000) { L.note('response time ' + pm.response.responseTime + ' ms (over 2 s; reported, not a verdict)'); } },\n  json: function () { try { return pm.response.json(); } catch (e) { return null; } },\n  no5xx: function () { pm.test('[Fail] no 5xx for client input', function () { pm.expect(pm.response.code).to.be.below(500); }); },\n  errorsText: function () {\n    var j = L.json();\n    if (!j) { return ''; }\n    if (Array.isArray(j.errors)) { return j.errors.join(' | '); }\n    if (j.error) { return String(j.error); }\n    return JSON.stringify(j);\n  },\n  record: function () {\n    var sent = '';\n    if (['POST', 'PUT'].indexOf(pm.request.method) >= 0) {\n      sent = pm.variables.get('reqBody') || '';\n      if (/password/i.test(sent)) { sent = '[not logged]'; }\n      if (sent.length > 400) { sent = sent.slice(0, 400) + '...(' + sent.length + ' chars)'; }\n    }\n    var authSent = pm.request.headers.has('Cookie') || pm.request.headers.has('Authorization');\n    L.note((sent ? 'sent ' + sent + ' · ' : '') + 'auth header ' + (authSent ? 'present' : 'absent') + ' · status ' + pm.response.code + ', body ' + pm.response.text().slice(0, 1000));\n  },\n  messages: function (cb) {\n    pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, r) {\n      var list = []; try { list = r.json().messages || []; } catch (x) { list = []; }\n      cb(list);\n    });\n  },\n  // Booking messages created since Setup recorded the highest message id (S4).\n  newBookingMessages: function (cb) {\n    var base = Number(pm.collectionVariables.get('msgBaseline') || '0');\n    L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });\n  },\n  cleanMessages: function (cb) {\n    L.newBookingMessages(function (list) {\n      if (!list.length) { cb(0); return; }\n      var k = 0;\n      list.forEach(function (m) {\n        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e2, r2) {\n          pm.test('[Blocked] cleanup: DELETE message ' + m.id + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n          k += 1; if (k === list.length) { cb(list.length); }\n        });\n      });\n    });\n  },\n  errorsList: function () { var j = L.json(); return (j && Array.isArray(j.errors)) ? j.errors : null; }\n};\n"
+      "value": "var L = {\n  d: function (n) {\n    var b = new Date(pm.collectionVariables.get('runDate') + 'T00:00:00Z');\n    b.setUTCDate(b.getUTCDate() + n);\n    return b.toISOString().slice(0, 10);\n  },\n  body: function (room, ci, co, over) {\n    var b = { roomid: room, firstname: 'Maria', lastname: 'Gonzalez', depositpaid: false,\n      email: 'maria.gonzalez@example.com', phone: '01234567890',\n      bookingdates: { checkin: L.d(ci), checkout: L.d(co) } };\n    if (over) { Object.keys(over).forEach(function (k) { if (over[k] === undefined) { delete b[k]; } else { b[k] = over[k]; } }); }\n    return b;\n  },\n  setBody: function (obj) {\n    pm.variables.set('reqBody', JSON.stringify(obj));\n    // Guest names this run sent, so cleanup deletes only this run's inbox messages.\n    if (obj && (obj.firstname !== undefined || obj.lastname !== undefined)) {\n      var names = JSON.parse(pm.collectionVariables.get('runNames') || '[]');\n      var n = String(obj.firstname || '') + ' ' + String(obj.lastname || '');\n      if (names.indexOf(n) < 0) { names.push(n); pm.collectionVariables.set('runNames', JSON.stringify(names)); }\n    }\n  },\n  url: function (p) { return pm.environment.get('baseUrl') + p; },\n  auth: function () { return 'token=' + pm.collectionVariables.get('token'); },\n  list: function (room, cb) {\n    pm.sendRequest({ url: L.url('/booking?roomid=' + room), method: 'GET', header: { Cookie: L.auth() } }, function (err, res) {\n      var arr = [];\n      try { arr = res.json().bookings || []; } catch (e) { arr = []; }\n      cb(err, arr, res);\n    });\n  },\n  match: function (b, ci, co) { var bd = b.bookingdates || {}; return bd.checkin === L.d(ci) && bd.checkout === L.d(co); },\n  inWindow: function (b, from, to) {\n    var bd = b.bookingdates || {}, lo = L.d(from), hi = L.d(to);\n    return (bd.checkin >= lo && bd.checkin <= hi) || (bd.checkout >= lo && bd.checkout <= hi);\n  },\n  del: function (id, cb) {\n    pm.sendRequest({ url: L.url('/booking/' + id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e, r) { if (cb) { cb(e, r); } });\n  },\n  count: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) { cb(arr.filter(function (b) { return L.match(b, ci, co); }).length, arr); });\n  },\n  purge: function (room, ci, co, cb) {\n    L.list(room, function (e, arr) {\n      var t = arr.filter(function (b) { return L.match(b, ci, co); });\n      if (!t.length) { if (cb) { cb(0); } return; }\n      var k = 0;\n      t.forEach(function (b) { L.del(b.bookingid, function () { k += 1; if (k === t.length && cb) { cb(t.length); } }); });\n    });\n  },\n  cleanup: function (rooms, cb) {\n    var pending = rooms.length, removed = 0;\n    if (!pending) { cb(0); return; }\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr) {\n        var t = arr.filter(function (b) { return L.inWindow(b, -15, -1) || L.inWindow(b, 290, 450); });\n        var n = t.length;\n        if (!n) { pending -= 1; if (!pending) { cb(removed); } return; }\n        t.forEach(function (b) {\n          L.del(b.bookingid, function (e2, r2) {\n            pm.test('[Blocked] cleanup: DELETE booking ' + b.bookingid + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n            removed += 1; n -= 1; if (!n) { pending -= 1; if (!pending) { cb(removed); } }\n          });\n        });\n      });\n    });\n  },\n  rooms: function () { var r = JSON.parse(pm.collectionVariables.get('roomIds') || '[1,2,3]'); [0, 999].forEach(function (x) { if (r.indexOf(x) < 0) { r.push(x); } }); return r; },\n  // Snapshot of every booking id in every room (plus 0 and 999), for \"nothing stored\" checks that don't depend on dates.\n  snapshot: function (key, cb) {\n    var rooms = L.rooms(), pending = rooms.length, all = [];\n    rooms.forEach(function (room) {\n      L.list(room, function (e, arr, res) {\n        console.log('snapshot ' + (key || 'after') + ' · room ' + room + ': status ' + (res ? res.code : 'none') + ', ids [' + arr.map(function (b) { return b.bookingid; }).join(',') + ']');\n        arr.forEach(function (b) { all.push({ id: b.bookingid, room: b.roomid, bd: b.bookingdates || {}, b: b }); });\n        pending -= 1;\n        if (!pending) { if (key) { pm.collectionVariables.set(key, JSON.stringify(all.map(function (x) { return x.id; }))); } if (cb) { cb(all); } }\n      });\n    });\n  },\n  // New bookings since the pre-request snapshot.\n  created: function (cb) {\n    var before = JSON.parse(pm.collectionVariables.get('snapBefore') || '[]');\n    L.snapshot(null, function (all) {\n      var news = all.filter(function (x) { return before.indexOf(x.id) < 0; });\n      L.note('new booking ids after the request: [' + news.map(function (x) { return x.id; }).join(',') + ']');\n      cb(news);\n    });\n  },\n  known: function (id, room) {\n    var k = JSON.parse(pm.collectionVariables.get('knownIds') || '[]');\n    if (!k.some(function (x) { return x.id === id; })) { k.push({ id: id, room: room }); }\n    pm.collectionVariables.set('knownIds', JSON.stringify(k));\n  },\n  note: function (msg) {\n    var n = JSON.parse(pm.collectionVariables.get('notes') || '[]');\n    n.push(pm.info.requestName + ': ' + msg);\n    pm.collectionVariables.set('notes', JSON.stringify(n));\n    console.log('NOTE ' + pm.info.requestName + ': ' + msg);\n  },\n  timing: function () { if (pm.response.responseTime > 2000) { L.note('response time ' + pm.response.responseTime + ' ms (over 2 s; reported, not a verdict)'); } },\n  json: function () { try { return pm.response.json(); } catch (e) { return null; } },\n  no5xx: function () { pm.test('[Fail] no 5xx for client input', function () { pm.expect(pm.response.code).to.be.below(500); }); },\n  errorsText: function () {\n    var j = L.json();\n    if (!j) { return ''; }\n    if (Array.isArray(j.errors)) { return j.errors.join(' | '); }\n    if (j.error) { return String(j.error); }\n    return JSON.stringify(j);\n  },\n  record: function () {\n    var sent = '';\n    if (['POST', 'PUT'].indexOf(pm.request.method) >= 0) {\n      sent = pm.variables.get('reqBody') || '';\n      if (/password/i.test(sent)) { sent = '[not logged]'; }\n      if (sent.length > 400) { sent = sent.slice(0, 400) + '...(' + sent.length + ' chars)'; }\n    }\n    var authSent = pm.request.headers.has('Cookie') || pm.request.headers.has('Authorization');\n    L.note((sent ? 'sent ' + sent + ' · ' : '') + 'auth header ' + (authSent ? 'present' : 'absent') + ' · status ' + pm.response.code + ', body ' + pm.response.text().slice(0, 1000));\n  },\n  messages: function (cb) {\n    pm.sendRequest({ url: L.url('/message'), method: 'GET', header: { Cookie: L.auth() } }, function (e, r) {\n      var list = []; try { list = r.json().messages || []; } catch (x) { list = []; }\n      cb(list);\n    });\n  },\n  // Booking messages created since Setup recorded the highest message id (S4).\n  newBookingMessages: function (cb) {\n    var base = Number(pm.collectionVariables.get('msgBaseline') || '0');\n    L.messages(function (list) { cb(list.filter(function (m) { return m.id > base && /new booking/i.test(m.subject || ''); })); });\n  },\n  // New booking messages whose guest name this run sent (setBody records the names).\n  runMessages: function (cb) {\n    var names = JSON.parse(pm.collectionVariables.get('runNames') || '[]');\n    L.newBookingMessages(function (list) { cb(list.filter(function (m) { return names.indexOf(m.name) >= 0; }), list); });\n  },\n  cleanMessages: function (cb) {\n    L.runMessages(function (list, allNew) {\n      var others = allNew.filter(function (m) { return list.indexOf(m) < 0; });\n      if (others.length) { console.log('new booking messages NOT from this run, listed and kept: ids [' + others.map(function (m) { return m.id; }).join(',') + ']'); }\n      list.forEach(function (m) { console.log('deleting message ' + m.id + ' (guest ' + m.name + ', from this run)'); });\n      if (!list.length) { cb(0); return; }\n      var k = 0;\n      list.forEach(function (m) {\n        pm.sendRequest({ url: L.url('/message/' + m.id), method: 'DELETE', header: { Cookie: L.auth() } }, function (e2, r2) {\n          pm.test('[Blocked] cleanup: DELETE message ' + m.id + ' returned 202', function () { pm.expect(r2 && r2.code).to.eql(202); });\n          k += 1; if (k === list.length) { cb(list.length); }\n        });\n      });\n    });\n  },\n  errorsList: function () { var j = L.json(); return (j && Array.isArray(j.errors)) ? j.errors : null; }\n};\n"
     },
     {
       "key": "runDate",
@@ -3223,6 +3238,10 @@
     {
       "key": "anchorId",
       "value": ""
+    },
+    {
+      "key": "runNames",
+      "value": "[]"
     }
   ]
 }

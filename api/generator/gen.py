@@ -84,9 +84,10 @@ def post_booking(name, room, ci, co, over_js='null', expect='reject', checks='',
     L.setBody(L.body({room}, {ci}, {co}, {over_js}));
     """ + SNAP_PRE
     if expect == 'reject':
+        rejected = f"pm.test('{tag} rejected (not 2xx)', function () {{ pm.expect(pm.response.code).to.not.be.within(200, 299); }});\n" if tag == '[Fail]' else ''
         test = """
         L.timing(); L.record(); L.no5xx();
-        """ + checks + reject_tail(tag)
+        """ + rejected + checks + reject_tail(tag)
     else:
         test = """
         L.timing(); L.record(); L.no5xx();
@@ -126,6 +127,7 @@ setup = folder('00 Setup', [
     var now = new Date();
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
     pm.collectionVariables.set('runDate', now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()));
+    pm.collectionVariables.set('runNames', '[]');
     pm.collectionVariables.set('notes', '[]');
     if (!pm.environment.get('adminPassword')) {
       console.log('STOP: adminPassword is empty. Set it (type secret) in the local environment.');
@@ -222,6 +224,8 @@ smoke = folder('10 Smoke', [
     """, test="""
     L.timing(); L.record(); L.no5xx();
     pm.test('[Blocked] anchor A exists (created by API-010)', function () { pm.expect(pm.collectionVariables.get('anchorPresent')).to.eql('true'); });
+    L.note('anchor A id compared: ' + (pm.collectionVariables.get('anchorId') || 'none'));
+    pm.test('[Fail] AC10: rejected (not 2xx)', function () { pm.expect(pm.response.code).to.not.be.within(200, 299); });
     L.list(1, function (e, arr) {
       var a = arr.filter(function (b) { return L.match(b, 300, 302); });
       pm.test('[Fail] AC10: room 1 still has exactly one booking for D+300 to D+302, and it is A', function () {
@@ -534,7 +538,7 @@ iso = folder('30 Layer isolation', [
 cleanup = folder('99 Cleanup', [
     req('C1 Cleanup by query (after)', 'GET', '/room', test="""
     L.cleanup(L.rooms(), function (n) { console.log('cleanup after the run removed ' + n + ' booking(s)'); });
-    L.cleanMessages(function (n) { console.log('cleanup removed ' + n + ' booking message(s) this run created in the admin inbox'); });
+    L.cleanMessages(function (n) { console.log('cleanup removed ' + n + ' booking message(s) this run created in the admin inbox (matched by guest name)'); });
     """),
     req('C2 Nothing left in the window', 'GET', '/room', test="""
     var rooms = L.rooms(), left = 0, pending = rooms.length;
@@ -545,7 +549,7 @@ cleanup = folder('99 Cleanup', [
         if (!pending) {
           pm.test('[Fail] no bookings left in D-15..D-1 or D+290..D+450', function () { pm.expect(left).to.eql(0); });
           console.log('NOTES ' + pm.collectionVariables.get('notes'));
-          L.newBookingMessages(function (msgs) {
+          L.runMessages(function (msgs) {
             pm.test('[Fail] no booking messages from this run left in the inbox', function () { pm.expect(msgs.length).to.eql(0); });
           });
         }
@@ -558,7 +562,7 @@ collection = {
     "info": {
         "_postman_id": str(uuid.uuid5(uuid.NAMESPACE_URL, 'ai-qa-team/shady-meadows-api')),
         "name": "Shady Meadows API",
-        "description": "API tests for the booking flow of restful-booker-platform (local copy, commit efe2deb), part of the ai-qa-team portfolio. Test design: api/test-cases.md (v2). Test names start with the verdict a failure means: [Fail], [Question], [Blocked] or [Info]. Run with Newman: see api/README.md.",
+        "description": "API tests for the booking flow of restful-booker-platform (local copy, commit efe2deb), part of the ai-qa-team portfolio. Test design: api/test-cases.md (v3.5). Test names start with the verdict a failure means: [Fail], [Question], [Blocked] or [Info]. Run with Newman: see api/README.md.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     },
     "item": [setup, smoke, regression, iso, cleanup],
@@ -573,6 +577,7 @@ collection = {
         {"key": "notes", "value": "[]"},
         {"key": "roomIds", "value": "[1,2,3]"},
         {"key": "anchorId", "value": ""},
+        {"key": "runNames", "value": "[]"},
     ],
 }
 env = {

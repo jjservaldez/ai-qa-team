@@ -1,7 +1,7 @@
-# API test cases (v3.2)
+# API test cases (v3.5)
 
 **Scope:** the booking flow's API, as the browser reaches it: the BFF at `{{baseUrl}}` = `http://localhost:3003/api`, on the **local copy** (commit `efe2deb`). A few "layer isolation" cases call the Java services directly, to show which layer a defect lives in. See [endpoint-map.md](endpoint-map.md).
-**Status:** v2, v3 and v3.1 ran on 2026-11-29 (see `runs/api/`). v3.2 applies the QA lead's triage of the final run's review.
+**Status:** v2, v3, v3.1 and v3.2 ran on 2026-11-29, and v3.4 ran on 2026-11-29 at 22:26 (see `runs/api/`). v3.5 applies the QA lead's triage of the review of that run. The change log at the end lists every version.
 - v1 was reviewed in [`reviewer/results/api-test-cases-review-a.md`](../reviewer/results/api-test-cases-review-a.md).
 - v2 applies the QA lead's triage of that review.
 - v3 applies the triage of the first run's review, [`api-run-2026-11-29-review-a.md`](../reviewer/results/api-run-2026-11-29-review-a.md). See the change log at the end.
@@ -267,3 +267,10 @@ These cases don't pass or fail. They record which layer produced a result.
 - S4 asserts the inbox baseline is a number; every cleanup DELETE asserts 202, named by id.
 - Every API case without a ticket says `Ticket: none`.
 - Step S1 and API-032 renamed so that no request name contains the local admin credential; a case-sensitive search for it in a log now means a real leak.
+
+**v3.5 (2026-11-30), triage of the review of Smoke run 2026-11-29-2226:**
+- **Inbox cleanup only deletes this run's messages:** every body the run sends records its guest name, and C1 deletes only new booking messages with one of those names. Other new messages are listed and kept. C2 checks the run's own messages.
+- Booking cases that must be rejected under an AC (`[Fail]`) also assert "rejected (not 2xx)"; API-011 asserts it as AC10.
+- Every snapshot logs, per room, the status and the booking ids; every "created" check logs the new ids; API-011 logs the id of A it compares.
+- The run header (CLI log and `verdicts.js`) names the host, and the CLI log keeps the full collection sha256.
+- The API Tester does its pre-run checks before the QA lead runs Newman, and only reports from the files after it.
