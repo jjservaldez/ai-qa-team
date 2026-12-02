@@ -4,7 +4,7 @@ title: Pipeline
 
 # Pipeline: each agent's contract
 
-Last updated: 2026-12-02 (commit 0eaecd6 plus the changes in this pull request) · Back to [the team](index.md) · Terms: [glossary](index.md#terms-used-on-this-site)
+Last updated: 2026-12-02 (commit f2b77da) · Back to [the team](index.md) · Terms: [glossary](index.md#terms-used-on-this-site)
 
 Each section is taken from the agent's own definition file, linked at its top. "Reviewed with" names the Peer Reviewer's checklist for that kind of work, from the [checklist index](https://github.com/jjservaldez/ai-qa-team/blob/main/reviewer/checklists/README.md).
 

@@ -4,7 +4,7 @@ title: AI QA Team
 
 # AI QA Team
 
-Last updated: 2026-12-02 (commit 0eaecd6 plus the changes in this pull request)
+Last updated: 2026-12-02 (commit f2b77da)
 
 A team of AI agents that design, review and run manual test cases and API tests, led by a human QA lead. The case study tests the booking flow of the Shady Meadows B&B demo app ([restful-booker-platform](https://github.com/mwinteringham/restful-booker-platform)) through its UI and its API. Source: [README](https://github.com/jjservaldez/ai-qa-team/blob/main/README.md).
 
