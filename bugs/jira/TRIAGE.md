@@ -18,4 +18,4 @@
 - `env-*` labels only where the failure itself was seen (no `env-local-api` for BUG-01);
 - Found by is the file's row only.
 
-**BUG-01 draft v3** (`bugs/jira/BUG-01.draft-v3.md`): drafted with the v3 definition; awaiting the lead's approval of the exact ticket text.
+**BUG-01 draft v3** (`bugs/jira/BUG-01.draft-v3.md`): drafted with the v3 definition; the QA lead approved the text on 2026-12-01. Created as **SM-4** after PR #27 reached `main` and the exact-ID search returned 0 issues (keys SM-1 to SM-3 went to Jira's sample tasks, deleted). The description is the draft's Description section with the Component line on top. The four screenshots are linked from GitHub; attaching them to the issue failed from the workspace (network), so the lead attaches them by hand if wanted.

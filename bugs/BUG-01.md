@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-4](https://joseserna-qa.atlassian.net/browse/SM-4) (created 2026-12-01 from `bugs/jira/BUG-01.draft-v3.md`, approved by the QA lead) |
 | Severity | High |
 | Priority | High |
 | Component | Room page → "Book This Room" panel |
