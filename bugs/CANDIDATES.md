@@ -2,11 +2,13 @@
 
 A candidate becomes a bug once it is reproduced and the expected behavior is backed by an AC or a PO decision. Every entry says which environment it was seen in.
 
+**Severity:** set by the QA lead on 2026-12-02 for every candidate (before that, the column held proposals; see L-38). CAND-22 was already set to High in the API triage of 2026-11-29.
+
 - **Local:** restful-booker-platform at commit `efe2deb`, http://localhost:3003, run 2026-11-25 (re-checks 2026-11-26).
 - **Local API:** the same copy, tested through its API layer with Postman/Newman on 2026-11-29 (`runs/api/`, cases in `api/test-cases.md`).
 - **Demo:** https://automationintesting.online (down since 2026-11-23).
 
-| ID | Proposed severity | Summary | TCs | Seen on | Status |
+| ID | Severity (QA lead, 2026-12-02) | Summary | TCs | Seen on | Status |
 |---|---|---|---|---|---|
 | CAND-08 | Medium | Past dates are accepted **and booked** | TC-037, API-019c | Demo 11-23 (home only) · Local 11-25 (booking stored) · Local API 11-29 | Needs PO decision (PO-2) |
 | CAND-09 | Medium | Endless spinner when the room API fails (500) | — | Demo 11-23 | Candidate |
@@ -16,8 +18,8 @@ A candidate becomes a bug once it is reproduced and the expected behavior is bac
 | CAND-13 | Medium | Invalid date params: the Price Summary shows £NaN | TC-040 | Local 11-25 | Candidate · linked to BUG-02 |
 | CAND-14 | Medium | Room that doesn't exist: API 500 and an error page (should be 404) | TC-041, API-003, API-040 | Local 11-25 · Local API 11-29 (origin: room service) | Candidate · verify on demo |
 | CAND-15 | High | The submit button isn't disabled after the first click: double POST, and an error shown after a booking that worked | TC-034 | Local 11-25 | Candidate |
-| CAND-16 |  | The booking summary says "1 nights" (wrong plural) for a 1-night stay | TC-006 | Local 11-26 | Candidate |
-| CAND-17 |  | Moving Check In past the current Check Out leaves Check Out before Check In, with no warning | TC-053 | Local 11-26 | Candidate · linked to BUG-02 |
+| CAND-16 | Low | The booking summary says "1 nights" (wrong plural) for a 1-night stay | TC-006 | Local 11-26 | Candidate |
+| CAND-17 | Medium | Moving Check In past the current Check Out leaves Check Out before Check In, with no warning | TC-053 | Local 11-26 | Candidate · linked to BUG-02 |
 | CAND-18 | High | Availability lists a room that is already booked for part of the searched dates | API-007 | Local API 11-29 | Candidate · linked to BUG-01 |
 | CAND-19 | Low | A booking without dates gets a 500, after 31 s | API-017 | Local API 11-29 | Candidate |
 | CAND-20 | Medium | The API accepts a booking with no email and no phone | API-025, API-026 | Local API 11-29 | Candidate |

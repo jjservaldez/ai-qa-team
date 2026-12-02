@@ -12,6 +12,7 @@ One reviewer agent (`.claude/agents/peer-reviewer.md`) and one checklist per kin
 | [api-execution.md](api-execution.md) | API runs | the verdict tables, CLI logs, notes, design, endpoint map, ACs, triage files (never the Newman JSON) |
 | [agent-definition.md](agent-definition.md) | New or changed agents and skills | the definition, the documents it must agree with, one sibling agent |
 | [bug-report.md](bug-report.md) | Reporter's Jira ticket drafts | the draft, its source `bugs/*.md`, `bugs/README.md`, `bugs/PO-DECISIONS.md`, the evidence files |
+| [docs-page.md](docs-page.md) | Documenter pages under `docs/` | the pages, every source they link to, `scripts/traceability.py` for the matrix |
 | `sql.md` (planned) | SQL queries and data validation | — |
 
 ## Rules

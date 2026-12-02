@@ -156,6 +156,11 @@ Running log of lessons from building and evaluating the AI test-case agent. Each
 **Lesson:** The drop came from the sample, not from the change. One pass of an LLM reviewer catches roughly half of what several passes find, and which half changes from run to run. Comparing single passes (one version against another, or before and after a prompt change) measures noise as much as quality.
 **Applied:** Two passes per deliverable when the result matters (a Designer version, a run that decides a gate), with the QA lead triaging the union. Any change to the reviewer is checked against a control pass made the same day. Differences under about 10 comments between single-pass reviews are read as noise. Details: `reviewer/results/checklist-trial-v5-run1.md`.
 
+### L-38 · A status word loses its meaning when it loses its qualifier
+**What happened:** On 2026-12-02 the Documenter's first closing report called CAND-15 and CAND-18 "High". The sources disagreed: `bugs/CANDIDATES.md` had "High" in a "Proposed severity" column, the API triage said the candidates' severities were "pending (QA lead)", and `bugs/README.md` called CAND-18 one of "the two High ones". The Documenter dropped the qualifier and took the strongest version. Both Peer Reviewer passes flagged it as a blocker.
+**Lesson:** "Proposed High" is not "High", and a column that holds proposals invites exactly this mistake. A severity in a QA repo should be either the QA lead's decision, with a date, or explicitly not set. When two sources disagree on a status, the dated decision of the lead wins, and an agent never resolves the conflict by picking one.
+**Applied:** On 2026-12-02 the QA lead set the severity of every candidate (CAND-18 confirmed High; CAND-16 Low and CAND-17 Medium, which had none). The candidates table now has one column, "Severity (QA lead, 2026-12-02)", instead of "Proposed severity". The Documenter's definition already forbade upgrading status words; the docs checklist (`reviewer/checklists/docs-page.md`, check 2) treats it as a blocker.
+
 ## Running the tests
 
 ### L-24 · Check that the environment is healthy before starting a run
