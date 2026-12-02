@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-10](https://joseserna-qa.atlassian.net/browse/SM-10) (created 2026-12-02 from `bugs/jira/BUG-07.ticket.md`, approved by the QA lead) |
 | Severity | Low |
 | Priority | Low |
 | Component | Top navigation (outside the booking flow) |

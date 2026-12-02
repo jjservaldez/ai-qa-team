@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-5](https://joseserna-qa.atlassian.net/browse/SM-5) (created 2026-12-02 from `bugs/jira/BUG-02.ticket.md`, approved by the QA lead) |
 | Severity | High |
 | Priority | High |
 | Component | Home page date fields → room page Price Summary |
