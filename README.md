@@ -16,10 +16,12 @@ A team of AI agents that design, review and run manual test cases and API tests,
 | **Executor** | Live | Runs the cases in a real browser through Playwright MCP and records evidence. Defined as a subagent with the rules learned from the manual run and its reviews | [.claude/agents/executor.md](.claude/agents/executor.md) · [.mcp.json](.mcp.json) |
 | **API Tester** | Live | Designs API cases from the ACs and from reading the app's code (with stated hypotheses), checks everything before a run, reports after it, and calls each service directly to show which layer a defect lives in. Newman runs by hand or in CI; the agent never handles the password | [.claude/agents/api-tester.md](.claude/agents/api-tester.md) · [api/](api/README.md) |
 | **Data Validator** | Built, not wired in | Checks booking data with SQL; its `--check` mode is verified by mutation | [shady-meadows-sql](https://github.com/jjservaldez/shady-meadows-sql) |
-| **Reporter** | Planned | Drafts bug reports from the Executor's evidence, then sends them back through the Reviewer | — |
+| **Reporter** | Live | Turns bug reports into Jira ticket drafts in English, with evidence links and a duplicate search. It only drafts: the Reviewer checks each draft and I approve it before the ticket is created (BUG-01 to BUG-07 are SM-4 to SM-10) | [.claude/agents/reporter.md](.claude/agents/reporter.md) · [bugs/jira/](bugs/jira/TRIAGE.md) |
+| **Documenter** | New | Keeps the [documentation site](https://jjservaldez.github.io/ai-qa-team/) in step with the repo: team page, agent contracts, cycle closing reports, next steps, and the generated traceability matrix. Writes only `docs/`; every number links to its source | [.claude/agents/documenter.md](.claude/agents/documenter.md) · [docs/](docs/index.md) |
 
 ```
 Designer → Peer Reviewer → QA Lead → Executor (UI) / API Tester → Peer Reviewer (on results) → QA Lead → bug reports + PO decision log
+  → Reporter (Jira drafts) → Peer Reviewer → QA Lead creates the ticket → Documenter (site) → Peer Reviewer → QA Lead
 ```
 
 ## Results
@@ -49,7 +51,7 @@ Executor total session 7 min 20 s, including the health check, the data check an
 - **Every known bug that the cases cover reproduced, except BUG-03.** BUG-03 did not reproduce on this build.
 - **BUG-01 now has a cause backed by evidence:** the server answers 409, and the frontend throws a TypeError reading that response.
 - **The run found 6 new candidates (CAND-10 to CAND-15).** The worst is CAND-15: a double click sends two POSTs. The booking is created, but the user sees an error page.
-- **Stored data matches what the UI showed:** 32 bookings, one for each "Booking Confirmed". No rejected case stored anything, and there were no double bookings.
+- **Stored data matches what the UI showed:** 32 bookings: 3 seeded, plus one for each "Booking Confirmed", except TC-034, which stored a booking while the user saw an error page (CAND-15). No rejected case stored anything, and there were no double bookings.
 - **The Peer Reviewer also reviewed the results:** 3 of my 52 verdicts changed because I had applied my own rules inconsistently, plus a set of method fixes.
 
 Runs: [Smoke](runs/execution-2026-11-25-smoke.md) · [Regression + Full](runs/execution-2026-11-25-regression-full.md) · [Executor Smoke (2026-11-26)](runs/execution-2026-11-26-smoke-executor.md) · Reviews: [reviewer/results/](reviewer/results/) · [Executor Smoke review](reviewer/results/execution-2026-11-26-smoke-executor-review-a.md)
@@ -161,7 +163,7 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 
 ## Lessons learned
 
-37 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
+38 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
 
 - **L-07:** reaching the scenario isn't the same as detecting the bug. The expected result decides.
 - **L-09:** polished AI output lowers the reviewer's guard.
@@ -197,6 +199,6 @@ lessons-learned.md
 
 ## Next steps
 
-1. **Reporter with Jira.** Bug drafts go through the Reviewer, and I approve them before any ticket is created.
-2. **More of the API suite in CI.** Regression and the race, on a schedule, with their own baseline.
-3. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
+1. **More of the API suite in CI.** Regression and the race, on a schedule, with their own baseline.
+2. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
+3. **Everything else that is open** (PO questions, Candidates, re-checks on the demo) is tracked with its owner in [docs/next-steps.md](docs/next-steps.md).

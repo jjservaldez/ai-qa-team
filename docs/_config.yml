@@ -1,0 +1,8 @@
+title: AI QA Team
+description: A team of AI agents, led by a human QA lead, that design, review and run manual and API tests for a real booking flow.
+theme: jekyll-theme-primer
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
