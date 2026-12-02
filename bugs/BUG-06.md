@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-9](https://joseserna-qa.atlassian.net/browse/SM-9) (created 2026-12-02 from `bugs/jira/BUG-06.ticket.md`, approved by the QA lead) |
 | Severity | High |
 | Priority | High |
 | Component | Room page → "Book This Room" calendar and Price Summary |

@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-8](https://joseserna-qa.atlassian.net/browse/SM-8) (created 2026-12-02 from `bugs/jira/BUG-05.ticket.md`, approved by the QA lead) |
 | Severity | Low |
 | Priority | Medium |
 | Component | Booking form → error box |

@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-7](https://joseserna-qa.atlassian.net/browse/SM-7) (created 2026-12-02 from `bugs/jira/BUG-04.ticket.md`, approved by the QA lead) |
 | Severity | Medium |
 | Priority | Low (needs product decision) |
 | Component | Booking form → Firstname, Lastname |

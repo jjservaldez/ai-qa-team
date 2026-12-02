@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Jira | [SM-6](https://joseserna-qa.atlassian.net/browse/SM-6) (created 2026-12-02 from `bugs/jira/BUG-03.ticket.md`, approved by the QA lead) |
 | Severity | Medium |
 | Priority | Medium |
 | Component | Room page → "Similar Rooms You Might Like" |
