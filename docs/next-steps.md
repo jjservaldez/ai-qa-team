@@ -4,7 +4,7 @@ title: Next steps
 
 # Next steps: open work after cycle 1
 
-Last updated: 2026-12-02 (commit 0eaecd6 plus the changes in this pull request) · Back to [the team](index.md) · Terms: [glossary](index.md#terms-used-on-this-site) · See also the [cycle 1 closing report](reports/2026-12-02-cycle-1-closing.md)
+Last updated: 2026-12-02 (commit f2b77da) · Back to [the team](index.md) · Terms: [glossary](index.md#terms-used-on-this-site) · See also the [cycle 1 closing report](reports/2026-12-02-cycle-1-closing.md)
 
 Each item names its source. "Owner" is who the source says decides or does the work; where the source names nobody, the table says "not named in source".
 
