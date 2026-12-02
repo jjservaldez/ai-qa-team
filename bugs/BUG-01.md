@@ -33,6 +33,8 @@ When the booking request is rejected (dates already taken, or an invalid date ra
 2. Click "Book now" on the Double room.
 3. Click "Reserve Now", enter valid data, click "Reserve Now".
 
+**Note on dates (QA lead, 2026-11-30):** the dates in paths A to C are the dates of the October runs. To reproduce today, use dates in the future; past dates may be rejected for another reason (see PO-2).
+
 ## Expected result
 
 The booking is not created. A clear message explains why (for example "These dates are not available" or "Check Out must be after Check In"). The page stays usable so the user can choose other dates.
