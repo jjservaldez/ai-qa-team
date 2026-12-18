@@ -163,6 +163,15 @@ Running log of lessons from building and evaluating the AI test-case agent. Each
 
 ## Running the tests
 
+### L-39 · What can be checked mechanically is not left to the reviewer
+**What happened:** In the API design reviews of 2026-12-02 to 2026-12-07, every round found more places where a check's verdict tag (Fail or Question) disagreed with the marker of its design row. Five rounds in, the list was still growing: a reviewer reads rows one by one and finds about half of what is there (L-37). The first script written to check it was weaker than claimed, and the next review found that too.
+**Lesson:** When a rule can be stated exactly, make it a script, put the convention it relies on in writing, and test the script by planting mistakes. Keep the reviewer for judgment, and write down what the script can't see, so nobody reads its "OK" as more than it is.
+**Applied:** the marker convention in `api/test-cases.md` (design v3.9), `api/scripts/check-markers.py` with its mutation tests (11 planted mistakes caught, 3 known misses listed), and `api/scripts/selftest-dates.js`, on branch `api-design-markers` (task 02). Running them in CI is task 07.
+
+### L-40 · Keep the state of the work in the repository, not in the session
+**What happened:** This conversation was cut off and summarized several times, and the work paused for days at a time. Each restart began by rebuilding the state from a summary: which branch held what, which decisions were open, what came next. The API design change that started on 2026-12-02 as "add AC8 markers" ran to five design versions before anyone could see that it had grown, because nothing outside the session tracked it.
+**Lesson:** The state of the work belongs in the repository, where any session or person can read it: a board with one card per task, its owner, its hand-off, its review and the lead's decision. If the board and a summary disagree, the board wins. Nobody approves their own work, and a task that outgrows its card becomes a parent with children, so growth is visible.
+**Applied:** `tasks/board/` (2026-12-17), adapted from Carlos Ollés's board and skills (`tasks/README.md` names the sources). The API design work is task 01 (parent) with children 02 to 06.
 ### L-24 · Check that the environment is healthy before starting a run
 **What happened:** On 2026-11-23 the run started and only then showed that every room page loaded forever. `GET /api/room/{id}` was returning 500 while the home page and `GET /api/room` worked fine.
 **Lesson:** If the home page works, that doesn't mean the flow works. Without a health check, time goes into "running" cases that can only fail for environment reasons, and blocked cases can be mistaken for product failures.

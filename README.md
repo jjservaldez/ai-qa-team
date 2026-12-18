@@ -163,7 +163,7 @@ To re-run the suite, reset the data first by restarting `run_locally.sh` without
 
 ## Lessons learned
 
-38 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
+40 lessons, each with what happened, the lesson and what changed: [lessons-learned.md](lessons-learned.md). A few:
 
 - **L-07:** reaching the scenario isn't the same as detecting the bug. The expected result decides.
 - **L-09:** polished AI output lowers the reviewer's guard.
@@ -198,6 +198,9 @@ lessons-learned.md
 - Smoke is a short gate. Its partial coverage is deliberate: AC5–AC7 and AC11 have more cases in Regression and Full, concurrency is in Regression (TC-033) and Full (TC-034), refresh and Back are in Full (TC-042, TC-044, TC-045), and no case yet covers 5xx responses.
 
 ## Next steps
+
+The team's open work, with owners and status, is on the board in [`tasks/board/`](tasks/board/) ([how it works](tasks/README.md)).
+
 
 1. **More of the API suite in CI.** Regression and the race, on a schedule, with their own baseline.
 2. **More skills.** The bug report template and the repo review checklist come next. Two already exist: [env-health-check](.claude/skills/env-health-check/SKILL.md) and [run-prompt-version](.claude/skills/run-prompt-version/SKILL.md).
