@@ -29,3 +29,12 @@ Full notes: `runs/api/2026-12-07-design-v3.9-notes.md`, section "v3.9.1" (branch
 - **Collection:** only API-017's name check and the collection description changed; Setup, Smoke and Cleanup byte-identical; sha256 `1de94593d1245c8d2630b60c3de8165af4877c8cb00eb31ddd9bb6b2627d6954`.
 - **Checks:** `check-markers.py` exit 0; `test-check-markers.py` exit 0. The self-test needs the patch in the notes (the API Tester can't write `api/scripts/`): with it, 0 unexpected against v3.9.1; six mutated generators all caught.
 - **Open:** API-017 still passes a single message naming `bookingdates.checkin`, or "Check In must be before Check Out" (both by the rule as decided). The app commit check (`efe2deb`) must run on the Mac before the run.
+
+## Review (round 1, Peer Reviewer, 2026-12-17): `reviewer/results/api-design-v3.9.1-review.md`
+
+0 blockers, 1 major, 2 minor. Ready for the Regression run on the design side.
+- Major: `BOOKINGDATES_RE` also matches `bookingdates.checkin`, so one message naming only Check In by its path passes API-017 (fix: don't count `bookingdates.` followed by a field). Doesn't change the expected verdict on the bodies seen so far.
+- Minor: API-044b's window is written differently from API-044's (D+326–328 including its free nights); the self-test doesn't test the window-note bounds.
+- Open question answered by the assistant: `api/scripts/verdicts.js` gives Blocked when a `[Blocked]` check fails even if `[Info] recorded` passed (line 55 runs after line 52).
+
+Waiting for the QA lead's decision.
